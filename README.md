@@ -202,9 +202,30 @@ python3 -m unittest discover -s tests -v
 | `ARCHIVE_REEXPORT_HOURS` | 선택 | 생성된 ZIP 이후 재요청 제한 시간(기본 24) |
 | `ARCHIVE_THROTTLE_SECONDS` | 선택 | 내보내기 파일 생성 간 지연 |
 | `SITE_URL` / `API_INTERNAL_URL` / `PUBLIC_DATA_REVALIDATE` | 선택 | Web 컨테이너의 공개 URL, API 주소, 캐시 시간 |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | 알림 사용 시 | 브라우저 Web Push 키 쌍 (한 번 생성 후 고정) |
+| `VAPID_SUBJECT` | 선택 | VAPID 연락처 (`mailto:...`, 기본 `mailto:admin@example.com`) |
+| `REMINDER_DELIVERY_RETENTION_DAYS` | 선택 | 알림 중복 방지 기록 보관 일수(기본 7) |
 
 S3 설정을 비우면 업로드는 로컬 `/uploads`에 저장됩니다. 자세한 S3 버킷
 권한은 `.env.production.sample`의 주석을 참고하세요.
+
+### 브라우저 알림 (Web Push)
+
+루틴과 플래너 일정은 각각 최대 10개의 알림 시각(1분 단위, 24시간제)을
+가질 수 있습니다. 플래너 일정은 특정 날짜를 지정하거나 날짜를 비워
+마감일까지 매일 반복할 수 있습니다. 알림 시각은 KST로 입력하고, 서버가
+발송 시점에 UTC로 환산합니다. 발송 내역은 각 루틴/일정 상세 화면에서
+확인할 수 있습니다.
+
+```bash
+# API 컨테이너 안에서 한 번만 실행
+docker compose exec api python -m core.push_keys
+```
+
+출력된 두 값을 `.env.production`의 `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY`에 넣고 API를 재시작하세요. 키를 바꾸면 기존 브라우저
+구독이 모두 무효가 됩니다. iPhone은 홈 화면에 추가한 PWA에서만 알림을
+받을 수 있습니다.
 
 ## 마이그레이션
 
@@ -255,7 +276,7 @@ API 컨테이너는 시작 시 `api/entrypoint.sh`에서 `alembic upgrade head`�
 | `/admin/links` | 링크·카테고리 관리 | 로그인 |
 | `/admin/links/<linkId>` | 링크 상세 관리 | 로그인 |
 | `/admin/gallery` | 갤러리 초대·세션 관리 | 로그인 |
-| `/admin/connections` | Mastodon 연결 관리 | 로그인 |
+| `/admin/connections` | 알림 관리 (Mastodon + 브라우저 알림) | 로그인 |
 | `/admin/appearance` | 레이아웃·색상 테마·기본 모드 관리 | 로그인 |
 | `/admin/account` | 계정·비밀번호 관리 | 로그인 |
 | `/admin/export` | 전체/부분 ZIP 내보내기 | 로그인 |

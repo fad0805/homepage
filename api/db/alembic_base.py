@@ -11,6 +11,7 @@ from models import (
     memos,
     planner,
     profiles,
+    reminders,
     settings,
     users,
     visits,

@@ -7,12 +7,21 @@ export function ServiceWorkerRegister() {
     if (!("serviceWorker" in navigator)) return;
 
     if (process.env.NODE_ENV !== "production") {
-      // Remove a stale production worker when running the dev server.
+      // Remove a stale production worker when running the dev server, but keep
+      // one that currently holds a Web Push subscription so notifications can
+      // still be tested locally.
       navigator.serviceWorker
         .getRegistrations()
-        .then((registrations) =>
-          registrations.forEach((registration) => registration.unregister()),
-        )
+        .then(async (registrations) => {
+          for (const registration of registrations) {
+            const subscription = await registration.pushManager
+              .getSubscription()
+              .catch(() => null);
+            if (!subscription) {
+              await registration.unregister();
+            }
+          }
+        })
         .catch(() => {
           // Registration cleanup is best-effort.
         });

@@ -2,6 +2,7 @@ import type {
   Dispatch,
   FormEventHandler,
   ReactNode,
+  RefObject,
   SetStateAction,
 } from "react";
 
@@ -12,7 +13,13 @@ import type {
 } from "./planner-types";
 import { addDays } from "./planner-utils";
 
+import {
+  ReminderEditor,
+  type ReminderEditorHandle,
+} from "@/components/reminder-editor";
+
 interface PlannerTaskModalProps {
+  reminderRef: RefObject<ReminderEditorHandle | null>;
   editingId: number | null;
   recordCompleted: boolean;
   createInactive: boolean;
@@ -35,6 +42,7 @@ interface PlannerTaskModalProps {
 }
 
 export function PlannerTaskModal({
+  reminderRef,
   editingId,
   recordCompleted,
   createInactive,
@@ -362,6 +370,24 @@ export function PlannerTaskModal({
                 <span>고정 (비활성화되어도 자동 휴지통 이동 방지)</span>
               </label>
             )}
+            {editingId && !recordCompleted ? (
+              <>
+                {editingTask?.status === "inactive" ? (
+                  <p className="planner-form-hint">
+                    비활성 일정은 복구하기 전까지 알림이 발송되지 않습니다.
+                  </p>
+                ) : null}
+                <ReminderEditor
+                  ref={reminderRef}
+                  sourceType="task"
+                  sourceId={editingId}
+                  minDate={form.undated ? null : form.startDate}
+                  maxDate={form.undated ? null : form.endDate}
+                  defaultCollapsed
+                  deferSave
+                />
+              </>
+            ) : null}
             <div className="planner-task-modal-footer">
               {editingTask?.status === "active" ? (
                 <div className="planner-task-modal-actions">

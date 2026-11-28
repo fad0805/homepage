@@ -1,5 +1,9 @@
-import type { FormEventHandler } from "react";
+import type { FormEventHandler, RefObject } from "react";
 
+import {
+  ReminderEditor,
+  type ReminderEditorHandle,
+} from "@/components/reminder-editor";
 import {
   WEEKDAY_SHORT,
   type BookmarkRoutine,
@@ -17,6 +21,7 @@ import {
 import { periodLabel } from "./bookmark-utils";
 
 interface BookmarkRoutineModalProps {
+  reminderRef: RefObject<ReminderEditorHandle | null>;
   modalFrequency: BookmarkRoutineFrequency;
   error: string | null;
   itemTitle: string;
@@ -58,6 +63,7 @@ interface BookmarkRoutineModalProps {
 }
 
 export function BookmarkRoutineModal({
+  reminderRef,
   modalFrequency,
   error,
   itemTitle,
@@ -104,7 +110,7 @@ export function BookmarkRoutineModal({
         onClick={onClose}
       >
         <div
-          className="bookmark-modal"
+          className="bookmark-modal bookmark-routine-modal"
           role="dialog"
           aria-modal="true"
           aria-label="루틴 관리"
@@ -575,6 +581,14 @@ export function BookmarkRoutineModal({
               )}
             </div>
             </fieldset>
+            <ReminderEditor
+              ref={reminderRef}
+              sourceType="routine"
+              sourceId={editingRoutine?.id ?? null}
+              disabled={readOnly}
+              defaultCollapsed
+              deferSave
+            />
             {readOnly ? (
               <p className="bookmark-form-hint">
                 중단된 루틴은 수정할 수 없습니다.

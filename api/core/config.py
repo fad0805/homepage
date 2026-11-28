@@ -65,6 +65,26 @@ if ENVIRONMENT == 'development':
 elif not SECRET_KEY:
     raise ValueError("SECRET_KEY environment variable is not set.")
 
+# Web Push (browser notifications for routines and planner tasks). Generate a
+# key pair once and keep it stable: changing the keys invalidates every
+# existing browser subscription.
+VAPID_PUBLIC_KEY = (os.getenv('VAPID_PUBLIC_KEY') or '').strip() or None
+VAPID_PRIVATE_KEY = (
+    (os.getenv('VAPID_PRIVATE_KEY') or '').strip() or None
+)
+VAPID_SUBJECT = (
+    (os.getenv('VAPID_SUBJECT') or '').strip()
+    or 'mailto:admin@example.com'
+)
+
+# Delivery rows exist so one alarm cannot be sent twice for the same local
+# date, and so transient failures can be retried. They are not user-facing
+# history, so old rows are pruned automatically.
+REMINDER_DELIVERY_RETENTION_DAYS = max(
+    1,
+    int(os.getenv('REMINDER_DELIVERY_RETENTION_DAYS', 7)),
+)
+
 # Interactive API documentation (Swagger UI / ReDoc / OpenAPI JSON) is useful
 # in development but must not advertise every admin route elsewhere. Docs stay
 # off unless this is explicit development mode or API_DOCS_ENABLED is true.

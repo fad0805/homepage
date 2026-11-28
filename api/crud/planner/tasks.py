@@ -2,6 +2,8 @@
 
 from .common import *  # noqa: F401,F403
 
+from crud import reminders as reminders_crud
+
 
 def maintain_tasks(db: Session, user_id: int) -> None:
     """Apply lazy, KST-based lifecycle transitions for one account.
@@ -362,6 +364,7 @@ def complete_task(db: Session, task_id: int, user_id: int) -> dict:
         changes=None,
         occurred_at=_utc_naive_now(),
     )
+    reminders_crud.delete_for_source(db, user_id, "task", task.id)
     db.delete(task)
     db.add(event)
     db.commit()
@@ -438,6 +441,7 @@ def delete_task_permanently(db: Session, task_id: int, user_id: int) -> dict:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="휴지통에 있는 일정만 영구 삭제할 수 있습니다.",
         )
+    reminders_crud.delete_for_source(db, user_id, "task", task.id)
     db.delete(task)
     db.commit()
     return {"success": True}

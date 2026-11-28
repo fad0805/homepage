@@ -1888,6 +1888,14 @@
 
 .planner-task-modal {
   width: min(32rem, 100%);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
 
 .planner-special-modal {

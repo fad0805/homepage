@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { CloverIcon } from "@/app/bookmark/clover-rating";
+import type { ReminderEditorHandle } from "@/components/reminder-editor";
 import { apiFetch } from "@/lib/api";
 import {
   formatTime24h,
@@ -116,6 +117,7 @@ export default function PlannerClient({ username }: { username: string }) {
   const [activeTab, setActiveTab] = useState<PlannerTab>("active");
   const [form, setForm] = useState<TaskFormState>(() => emptyForm(initialToday));
   const [editingId, setEditingId] = useState<number | null>(null);
+  const reminderRef = useRef<ReminderEditorHandle | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [noteSavingId, setNoteSavingId] = useState<number | null>(null);
   const [inactiveFilterOpen, setInactiveFilterOpen] = useState(false);
@@ -950,6 +952,9 @@ export default function PlannerClient({ username }: { username: string }) {
           }),
         });
       }
+      if (editingId && !form.undated) {
+        await reminderRef.current?.save();
+      }
       closeTaskModal();
       await refresh();
     } catch (reason) {
@@ -1366,6 +1371,7 @@ export default function PlannerClient({ username }: { username: string }) {
 
       {taskModalOpen ? (
         <PlannerTaskModal
+          reminderRef={reminderRef}
           editingId={editingId}
           recordCompleted={recordCompleted}
           createInactive={createInactive}

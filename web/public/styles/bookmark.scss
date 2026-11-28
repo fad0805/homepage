@@ -1528,6 +1528,17 @@
   box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.25);
 }
 
+.bookmark-routine-modal {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
 .bookmark-item-form {
   display: flex;
   flex-direction: column;

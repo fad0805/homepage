@@ -12,6 +12,8 @@ import {
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/datetime";
 
+import { BrowserPushSettings } from "@/components/browser-push-settings";
+
 import "@/public/styles/admin/connections.scss";
 
 type MastodonVisibility = "public" | "unlisted" | "private";
@@ -456,7 +458,7 @@ export default function AdminConnections() {
     <div id="admin-connections">
       <header className="admin-connections-toolbar">
         <div>
-          <h1>연결 관리</h1>
+          <h1>알림 관리</h1>
           <p className="admin-connections-hint">
             여러 개의 알림 설정을 만들어 메뉴별로 다른 계정에 알림을
             보낼 수 있습니다. 자동 알림을 켠 모든 설정으로 같은
@@ -472,6 +474,8 @@ export default function AdminConnections() {
           {notice.text}
         </p>
       ) : null}
+
+      <BrowserPushSettings />
 
       {loading ? (
         <p className="admin-connections-state">불러오는 중...</p>

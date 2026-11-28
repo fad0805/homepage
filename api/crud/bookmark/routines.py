@@ -8,6 +8,8 @@ from .schedule import (
 )
 from .statistics import _upsert_routine_monthly_stat
 
+from crud import reminders as reminders_crud
+
 
 def create_routine(
     db: Session,
@@ -165,6 +167,12 @@ def delete_routine(db: Session, routine_id: int, user_id: int) -> dict:
     db.query(BookmarkRoutineCheck).filter(
         BookmarkRoutineCheck.routine_id == routine.id
     ).delete(synchronize_session=False)
+    reminders_crud.delete_for_source(
+        db,
+        user_id,
+        "routine",
+        routine.id,
+    )
     db.delete(routine)
     db.commit()
     return {"success": True}

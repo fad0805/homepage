@@ -1,5 +1,6 @@
 import {
   useState,
+  useRef,
   type Dispatch,
   type FormEvent,
   type SetStateAction,
@@ -7,6 +8,7 @@ import {
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 
+import type { ReminderEditorHandle } from "@/components/reminder-editor";
 import { apiFetch } from "@/lib/api";
 import {
   routineWeekdays,
@@ -41,6 +43,7 @@ export function useBookmarkRoutines({
   const [routineModalOpen, setRoutineModalOpen] = useState(false);
   const [editingRoutine, setEditingRoutine] =
     useState<BookmarkRoutine | null>(null);
+  const reminderRef = useRef<ReminderEditorHandle | null>(null);
   const [itemTitle, setItemTitle] = useState("");
   const [itemNotes, setItemNotes] = useState("");
   const [itemSaving, setItemSaving] = useState(false);
@@ -321,6 +324,9 @@ export function useBookmarkRoutines({
             ...schedule,
           }),
         });
+      }
+      if (editingRoutine) {
+        await reminderRef.current?.save();
       }
       closeRoutineModal();
       await loadPeriod();
@@ -616,6 +622,7 @@ export function useBookmarkRoutines({
   };
 
   return {
+    reminderRef,
     routineModalOpen,
     editingRoutine,
     itemTitle,

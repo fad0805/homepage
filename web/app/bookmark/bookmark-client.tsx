@@ -363,6 +363,7 @@ export default function BookmarkClient({ username }: { username: string }) {
       ? compactPeriodLabel(anchorDate, periodType)
       : TAB_LABELS.today;
   const {
+    reminderRef,
     routineModalOpen,
     editingRoutine,
     itemTitle,
@@ -413,7 +414,6 @@ export default function BookmarkClient({ username }: { username: string }) {
     loadPeriod,
     onError: setError,
   });
-
   const isCountRoutine = (routine: BookmarkRoutine) =>
     routine.tracking_mode === "count" && routine.frequency !== "daily";
 
@@ -1251,6 +1251,7 @@ export default function BookmarkClient({ username }: { username: string }) {
       ) : null}
       {routineModalOpen ? (
         <BookmarkRoutineModal
+          reminderRef={reminderRef}
           modalFrequency={modalFrequency}
           error={error}
           itemTitle={itemTitle}
