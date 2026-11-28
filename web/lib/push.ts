@@ -123,11 +123,20 @@ export async function unsubscribeFromPush(): Promise<void> {
   if (!subscription) return;
 
   const endpoint = subscription.endpoint;
-  await subscription.unsubscribe();
+  // Remove the server record first. If this fails, the browser subscription
+  // stays active so the two sides do not drift apart.
   await apiFetch("/api/push/subscribe", {
     method: "DELETE",
     body: JSON.stringify({ endpoint }),
   });
+  try {
+    await subscription.unsubscribe();
+  } catch (reason) {
+    // The browser kept the subscription; restore the server row so a later
+    // test/send does not silently lose this device.
+    await postSubscription(subscription).catch(() => undefined);
+    throw reason;
+  }
 }
 
 export async function sendTestPush(): Promise<PushTestResult> {

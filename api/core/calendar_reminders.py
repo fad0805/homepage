@@ -14,12 +14,13 @@ from sqlalchemy.orm import Session
 from core.config import REMINDER_DELIVERY_RETENTION_DAYS
 from core.reminders import (
     _active_subscriptions,
+    _deliver_to_subscriptions,
     push_is_configured,
     send_web_push,
 )
 from crud.calendar_reminders import purge_old_deliveries
 from crud.reminders import DISPATCH_GRACE_MINUTES, MAX_ATTEMPTS
-from db.session import SessionLocal
+from db.session import engine
 from models.bookmark import BookmarkDateMarker, BookmarkRoutine
 from models.calendar_reminders import CalendarNotificationDelivery
 from schemas.bookmark import CALENDAR_ALARM_TIMES
@@ -160,7 +161,12 @@ def dispatch_due_calendar_reminders(
     grace = timedelta(minutes=DISPATCH_GRACE_MINUTES)
 
     owns_session = db is None
-    db = db or SessionLocal()
+    lock_connection = None
+    if db is None:
+        # Keep one connection checked out so the session-level advisory lock
+        # is always acquired and released on the same physical connection.
+        lock_connection = engine.connect()
+        db = Session(bind=lock_connection)
     sent = 0
     try:
         if not _try_lock(db):
@@ -305,13 +311,6 @@ def dispatch_due_calendar_reminders(
                         continue
 
                 subscriptions = _active_subscriptions(db, user_id)
-                if not subscriptions:
-                    delivery.status = "missing_subscription"
-                    delivery.attempts = MAX_ATTEMPTS
-                    delivery.error = "등록된 브라우저 구독이 없습니다."
-                    db.commit()
-                    continue
-
                 payload = {
                     "title": (
                         "디데이 알림"
@@ -326,33 +325,14 @@ def dispatch_due_calendar_reminders(
                     ),
                     "icon": "/icons/icon-192.png",
                 }
-                successes = 0
-                errors: list[str] = []
-                for subscription in subscriptions:
-                    try:
-                        result = send(subscription, payload)
-                    except Exception as exc:  # noqa: BLE001
-                        errors.append(str(exc)[:300])
-                        continue
-                    if result == "ok":
-                        successes += 1
-                        subscription.last_success_at = now_utc
-                    elif result == "gone":
-                        subscription.disabled_at = now_utc
-                    else:
-                        errors.append(result)
-
-                delivery.attempts += 1
-                if successes:
-                    delivery.status = "sent"
-                    delivery.sent_at = now_utc
-                    delivery.error = None
+                if _deliver_to_subscriptions(
+                    delivery,
+                    subscriptions,
+                    payload,
+                    send,
+                    now_utc,
+                ):
                     sent += 1
-                else:
-                    delivery.status = "failed"
-                    delivery.error = (
-                        "; ".join(errors)[:1000] or "전송에 실패했습니다."
-                    )
                 db.commit()
     except Exception:
         db.rollback()
@@ -363,6 +343,8 @@ def dispatch_due_calendar_reminders(
         finally:
             if owns_session:
                 db.close()
+                if lock_connection is not None:
+                    lock_connection.close()
     return sent
 
 

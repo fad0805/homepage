@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
     Date,
@@ -142,6 +143,11 @@ class ReminderDelivery(Base):
         default=0,
         server_default="0",
     )
+    # Per-device delivery state. Successful/gone subscriptions are not retried;
+    # failed devices are retried on later ticks without duplicating the ones
+    # that already received the notification.
+    delivered_subscription_ids = Column(JSON, nullable=True)
+    failed_subscription_ids = Column(JSON, nullable=True)
     error = Column(Text, nullable=True)
     created_at = Column(DateTime, default=func.now(), nullable=False)
 

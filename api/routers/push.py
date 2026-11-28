@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from core.config import VAPID_PUBLIC_KEY
+from core.push_security import PushEndpointError, validate_push_endpoint
 from core.reminders import (
     push_is_configured,
     send_test_notification,
@@ -46,13 +47,20 @@ def subscribe(
     user=Depends(require_auth),
 ):
     _no_store(response)
+    try:
+        endpoint = validate_push_endpoint(payload.endpoint)
+    except PushEndpointError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
     subscription = (
         db.query(PushSubscription)
-        .filter(PushSubscription.endpoint == payload.endpoint)
+        .filter(PushSubscription.endpoint == endpoint)
         .first()
     )
     if subscription is None:
-        subscription = PushSubscription(endpoint=payload.endpoint)
+        subscription = PushSubscription(endpoint=endpoint)
         db.add(subscription)
     subscription.user_id = user.id
     subscription.p256dh = payload.keys.p256dh

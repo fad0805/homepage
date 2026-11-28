@@ -529,6 +529,82 @@ class ReminderDispatchTests(ReminderDatabaseTestCase):
         self.assertEqual(again, 0)
         self.assertEqual(len(calls), 1)
 
+    def test_partial_device_failure_retries_only_failed_device(self) -> None:
+        routine = self.make_routine(start_date=self.fire_date)
+        reminder = reminders_crud.create(
+            self.db,
+            ReminderCreate(
+                source_type="routine",
+                source_id=routine.id,
+                time_of_day="09:00",
+            ),
+            self.user.id,
+        )
+        first = PushSubscription(
+            user_id=self.user.id,
+            endpoint="https://fcm.googleapis.com/push/first",
+            p256dh="p256dh-1",
+            auth="auth-1",
+        )
+        second = PushSubscription(
+            user_id=self.user.id,
+            endpoint="https://fcm.googleapis.com/push/second",
+            p256dh="p256dh-2",
+            auth="auth-2",
+        )
+        self.db.add_all([first, second])
+        self.db.commit()
+        self.db.refresh(first)
+        self.db.refresh(second)
+
+        calls: list[int] = []
+
+        def failing_sender(subscription, payload):
+            calls.append(subscription.id)
+            if subscription.id == second.id:
+                raise RuntimeError("temporary failure")
+            return "ok"
+
+        sent = dispatch_due_reminders(
+            now_utc=self.now_utc,
+            sender=failing_sender,
+            db=self.db,
+        )
+        self.assertEqual(sent, 1)
+        self.assertEqual(sorted(calls), sorted([first.id, second.id]))
+
+        delivery = (
+            self.db.query(ReminderDelivery)
+            .filter(ReminderDelivery.reminder_id == reminder.id)
+            .one()
+        )
+        self.assertEqual(delivery.status, "partial")
+        self.assertIsNone(delivery.sent_at)
+        self.assertEqual(delivery.delivered_subscription_ids, [first.id])
+        self.assertEqual(delivery.failed_subscription_ids, [second.id])
+
+        calls.clear()
+
+        def succeeding_sender(subscription, payload):
+            calls.append(subscription.id)
+            return "ok"
+
+        again = dispatch_due_reminders(
+            now_utc=self.now_utc + timedelta(seconds=30),
+            sender=succeeding_sender,
+            db=self.db,
+        )
+        self.assertEqual(again, 1)
+        self.assertEqual(calls, [second.id])
+
+        self.db.refresh(delivery)
+        self.assertEqual(delivery.status, "sent")
+        self.assertIsNotNone(delivery.sent_at)
+        self.assertEqual(
+            sorted(delivery.delivered_subscription_ids or []),
+            sorted([first.id, second.id]),
+        )
+
     def test_missing_subscription_is_recorded_without_sending(self) -> None:
         task = self.make_task(
             start_date=self.fire_date,

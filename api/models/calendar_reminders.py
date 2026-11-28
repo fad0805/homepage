@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    JSON,
     Column,
     Date,
     DateTime,
@@ -66,5 +67,7 @@ class CalendarNotificationDelivery(Base):
         default=0,
         server_default="0",
     )
+    delivered_subscription_ids = Column(JSON, nullable=True)
+    failed_subscription_ids = Column(JSON, nullable=True)
     error = Column(Text, nullable=True)
     created_at = Column(DateTime, default=func.now(), nullable=False)

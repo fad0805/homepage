@@ -25,6 +25,11 @@ from core.config import (
     VAPID_PUBLIC_KEY,
     VAPID_SUBJECT,
 )
+from core.push_security import (
+    PushEndpointBlocked,
+    PushEndpointUnresolved,
+    validate_push_endpoint,
+)
 from crud.bookmark.common import (
     _check_period_start,
     _check_period_type,
@@ -39,7 +44,7 @@ from crud.reminders import (
     get_source,
     purge_old_deliveries,
 )
-from db.session import SessionLocal
+from db.session import engine
 from models.bookmark import BookmarkRoutine, BookmarkRoutineCheck
 from models.planner import PlannerTask
 from models.reminders import (
@@ -166,9 +171,28 @@ def send_web_push(subscription: PushSubscription, payload: dict) -> str:
     if not push_is_configured():
         return "not_configured"
 
+    try:
+        validate_push_endpoint(subscription.endpoint)
+    except PushEndpointUnresolved:
+        # A transient DNS failure should be retried, not treated as a
+        # permanently invalid subscription.
+        raise
+    except PushEndpointBlocked:
+        return "gone"
+
     # Imported lazily so the API and tests can run without the optional
     # dependency until browser notifications are actually enabled.
+    import requests
     from pywebpush import WebPushException, webpush
+
+    class NoRedirectSession(requests.Session):
+        def request(self, method, url, **kwargs):
+            # Never follow a redirect from a push endpoint.
+            kwargs["allow_redirects"] = False
+            return super().request(method, url, **kwargs)
+
+    session = NoRedirectSession()
+    session.trust_env = False
 
     try:
         webpush(
@@ -183,7 +207,9 @@ def send_web_push(subscription: PushSubscription, payload: dict) -> str:
             vapid_private_key=VAPID_PRIVATE_KEY,
             vapid_claims={"sub": VAPID_SUBJECT},
             ttl=600,
+            timeout=10,
             headers={"Urgency": "high"},
+            requests_session=session,
         )
         return "ok"
     except WebPushException as exc:
@@ -247,6 +273,87 @@ def _active_subscriptions(
     )
 
 
+def _subscription_ids(values) -> set[int]:
+    ids: set[int] = set()
+    for value in values or []:
+        try:
+            ids.add(int(value))
+        except (TypeError, ValueError):
+            continue
+    return ids
+
+
+def _deliver_to_subscriptions(
+    delivery,
+    subscriptions: list[PushSubscription],
+    payload: dict,
+    send: _sender_type,
+    now_utc: datetime,
+) -> bool:
+    """Send to devices that have not received this delivery yet.
+
+    Devices that already succeeded are recorded on the delivery row and never
+    receive the same notification again. Failed devices are retried on the next
+    tick until MAX_ATTEMPTS or the grace window ends.
+    """
+    delivered = _subscription_ids(delivery.delivered_subscription_ids)
+    failed = _subscription_ids(delivery.failed_subscription_ids)
+
+    if not subscriptions:
+        delivery.attempts += 1
+        delivery.delivered_subscription_ids = sorted(delivered)
+        delivery.failed_subscription_ids = sorted(failed)
+        if delivered:
+            delivery.status = "sent"
+            delivery.sent_at = now_utc
+            delivery.error = None
+            return True
+        delivery.status = "missing_subscription"
+        delivery.attempts = MAX_ATTEMPTS
+        delivery.error = "등록된 브라우저 구독이 없습니다."
+        return False
+
+    errors: list[str] = []
+    for subscription in subscriptions:
+        if subscription.id in delivered:
+            continue
+        try:
+            result = send(subscription, payload)
+        except Exception as exc:  # noqa: BLE001 - log per endpoint
+            errors.append(str(exc)[:300])
+            failed.add(subscription.id)
+            continue
+        if result == "ok":
+            delivered.add(subscription.id)
+            failed.discard(subscription.id)
+            subscription.last_success_at = now_utc
+        elif result == "gone":
+            delivered.add(subscription.id)
+            failed.discard(subscription.id)
+            subscription.disabled_at = now_utc
+        else:
+            errors.append(result)
+            failed.add(subscription.id)
+
+    delivery.attempts += 1
+    delivery.delivered_subscription_ids = sorted(delivered)
+    delivery.failed_subscription_ids = sorted(failed)
+    remaining = [
+        subscription
+        for subscription in subscriptions
+        if subscription.id not in delivered
+    ]
+    if remaining:
+        delivery.status = "partial"
+        delivery.sent_at = None
+        delivery.error = "; ".join(errors)[:1000] or None
+    else:
+        delivery.status = "sent"
+        delivery.sent_at = now_utc
+        delivery.error = None
+    return bool(delivered)
+
+
 def dispatch_due_reminders(
     now_utc: datetime | None = None,
     sender: _sender_type | None = None,
@@ -265,7 +372,14 @@ def dispatch_due_reminders(
     grace = timedelta(minutes=DISPATCH_GRACE_MINUTES)
 
     owns_session = db is None
-    db = db or SessionLocal()
+    lock_connection = None
+    if db is None:
+        # Keep a single physical connection for the whole dispatch. Session
+        # commits would otherwise return the connection to the pool and the
+        # session-level PostgreSQL advisory lock could be unlocked on a
+        # different connection.
+        lock_connection = engine.connect()
+        db = Session(bind=lock_connection)
     sent = 0
     try:
         if not _try_lock(db):
@@ -390,41 +504,15 @@ def dispatch_due_reminders(
                     db,
                     reminder.user_id,
                 )
-                if not subscriptions:
-                    delivery.status = "missing_subscription"
-                    delivery.attempts = MAX_ATTEMPTS
-                    delivery.error = "등록된 브라우저 구독이 없습니다."
-                    db.commit()
-                    continue
-
                 payload = _payload_for(reminder, source)
-                successes = 0
-                errors: list[str] = []
-                for subscription in subscriptions:
-                    try:
-                        result = send(subscription, payload)
-                    except Exception as exc:  # noqa: BLE001 - log per endpoint
-                        errors.append(str(exc)[:300])
-                        continue
-                    if result == "ok":
-                        successes += 1
-                        subscription.last_success_at = now_utc
-                    elif result == "gone":
-                        subscription.disabled_at = now_utc
-                    else:
-                        errors.append(result)
-
-                delivery.attempts += 1
-                if successes:
-                    delivery.status = "sent"
-                    delivery.sent_at = now_utc
-                    delivery.error = None
+                if _deliver_to_subscriptions(
+                    delivery,
+                    subscriptions,
+                    payload,
+                    send,
+                    now_utc,
+                ):
                     sent += 1
-                else:
-                    delivery.status = "failed"
-                    delivery.error = (
-                        "; ".join(errors)[:1000] or "전송에 실패했습니다."
-                    )
                 db.commit()
             except Exception:
                 db.rollback()
@@ -438,6 +526,8 @@ def dispatch_due_reminders(
         finally:
             if owns_session:
                 db.close()
+                if lock_connection is not None:
+                    lock_connection.close()
     return sent
 
 
