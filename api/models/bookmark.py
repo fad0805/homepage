@@ -139,6 +139,14 @@ class BookmarkRoutine(Base):
         default=False,
         server_default="false",
     )
+    # Calendar-only anniversaries can notify at selected local times.
+    notify_enabled = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+    notify_alarms = Column(JSON, nullable=True)
     position = Column(
         Integer,
         nullable=False,
@@ -324,6 +332,14 @@ class BookmarkDateMarker(Base):
         server_default="false",
     )
     intervals = Column(JSON, nullable=True)
+    # D-day markers may notify for the original date and for each interval.
+    base_notify = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+    base_alarms = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=func.now(), nullable=False)
     updated_at = Column(
         DateTime,

@@ -6,6 +6,10 @@ import {
 } from "react";
 
 import { apiFetch } from "@/lib/api";
+import {
+  DEFAULT_CALENDAR_ALARM,
+  type CalendarAlarm,
+} from "@/lib/calendar-alarms";
 
 import type {
   PlannerSpecialDate,
@@ -26,6 +30,8 @@ export function usePlannerSpecialDates({
   const [specialTitle, setSpecialTitle] = useState("");
   const [specialMonth, setSpecialMonth] = useState(1);
   const [specialDay, setSpecialDay] = useState(1);
+  const [specialNotify, setSpecialNotify] = useState(false);
+  const [specialAlarms, setSpecialAlarms] = useState<CalendarAlarm[]>([]);
   const [specialSaving, setSpecialSaving] = useState(false);
 
   const loadSpecialDates = useCallback(async () => {
@@ -63,6 +69,8 @@ export function usePlannerSpecialDates({
     setSpecialTitle("");
     setSpecialMonth(1);
     setSpecialDay(1);
+    setSpecialNotify(false);
+    setSpecialAlarms([]);
   };
 
   const startEditingSpecial = (item: PlannerSpecialDate) => {
@@ -70,6 +78,8 @@ export function usePlannerSpecialDates({
     setSpecialTitle(item.title);
     setSpecialMonth(item.month ?? 1);
     setSpecialDay(item.day ?? 1);
+    setSpecialNotify(item.notify);
+    setSpecialAlarms(item.alarms ?? []);
     onError(null);
   };
 
@@ -87,6 +97,8 @@ export function usePlannerSpecialDates({
       month: specialMonth,
       day: specialDay,
       pinned: false,
+      notify: specialNotify,
+      alarms: specialAlarms,
     };
     try {
       if (editingSpecialId !== null) {
@@ -121,8 +133,42 @@ export function usePlannerSpecialDates({
     }
   };
 
-  const handleDeleteSpecial = async (item: PlannerSpecialDate) => {
+  const handleToggleSpecialNotify = async (
+    item: PlannerSpecialDate,
+    checked: boolean,
+  ) => {
     if (specialSaving) return;
+    const alarms =
+      checked && (item.alarms ?? []).length === 0
+        ? [{ ...DEFAULT_CALENDAR_ALARM }]
+        : item.alarms ?? [];
+    setSpecialSaving(true);
+    onError(null);
+    try {
+      await apiFetch<PlannerSpecialDate>(
+        `/api/bookmark/special-dates/${item.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ notify: checked, alarms }),
+        },
+      );
+      if (editingSpecialId === item.id) {
+        setSpecialNotify(checked);
+        setSpecialAlarms(alarms);
+      }
+      await loadSpecialDates();
+    } catch (reason) {
+      onError(
+        reason instanceof Error
+          ? reason.message
+          : "기념일 알림 설정을 변경하지 못했습니다.",
+      );
+    } finally {
+      setSpecialSaving(false);
+    }
+  };
+
+  const handleDeleteSpecial = async (item: PlannerSpecialDate) => {    if (specialSaving) return;
     if (
       !window.confirm(
         `"${item.title}" 기념일을 삭제할까요? 과거 달력에서도 사라집니다.`,
@@ -160,12 +206,17 @@ export function usePlannerSpecialDates({
     setSpecialMonth,
     specialDay,
     setSpecialDay,
+    specialNotify,
+    setSpecialNotify,
+    specialAlarms,
+    setSpecialAlarms,
     specialSaving,
     editingSpecial,
     loadSpecialDates,
     resetSpecialForm,
     startEditingSpecial,
     handleSubmitSpecial,
+    handleToggleSpecialNotify,
     handleDeleteSpecial,
   };
 }

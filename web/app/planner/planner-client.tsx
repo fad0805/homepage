@@ -181,12 +181,17 @@ export default function PlannerClient({ username }: { username: string }) {
     setSpecialMonth,
     specialDay,
     setSpecialDay,
+    specialNotify,
+    setSpecialNotify,
+    specialAlarms,
+    setSpecialAlarms,
     specialSaving,
     editingSpecial,
     loadSpecialDates,
     resetSpecialForm,
     startEditingSpecial,
     handleSubmitSpecial,
+    handleToggleSpecialNotify,
     handleDeleteSpecial,
   } = usePlannerSpecialDates({
     onError: setError,
@@ -207,6 +212,10 @@ export default function PlannerClient({ username }: { username: string }) {
     markerPinned,
     setMarkerPinned,
     markerIntervals,
+    markerBaseNotify,
+    setMarkerBaseNotify,
+    markerBaseAlarms,
+    setMarkerBaseAlarms,
     markerSaving,
     ddayMarkers,
     topDdays,
@@ -1474,15 +1483,24 @@ export default function PlannerClient({ username }: { username: string }) {
           specialTitle={specialTitle}
           specialMonth={specialMonth}
           specialDay={specialDay}
+          specialNotify={specialNotify}
+          specialAlarms={specialAlarms}
+          specialDates={specialDates}
           editingSpecial={editingSpecial}
           editingSpecialId={editingSpecialId}
           specialSaving={specialSaving}
           onSpecialTitleChange={setSpecialTitle}
           onSpecialMonthChange={setSpecialMonth}
           onSpecialDayChange={setSpecialDay}
+          onSpecialNotifyChange={setSpecialNotify}
+          onSpecialAlarmsChange={setSpecialAlarms}
           onSubmitSpecial={handleSpecialSubmit}
           onDeleteSpecial={(item) => void handleDeleteSpecial(item)}
           onResetSpecial={resetSpecialForm}
+          onStartEditSpecial={openSpecialEditor}
+          onToggleSpecialNotify={(item, checked) =>
+            void handleToggleSpecialNotify(item, checked)
+          }
           ddayCount={ddayMarkers.length}
           filteredDdays={filteredDdayMarkers}
           markerTitle={markerTitle}
@@ -1491,6 +1509,8 @@ export default function PlannerClient({ username }: { username: string }) {
           markerIsDday={markerIsDday}
           markerPinned={markerPinned}
           markerIntervals={markerIntervals}
+          markerBaseNotify={markerBaseNotify}
+          markerBaseAlarms={markerBaseAlarms}
           editingMarker={editingMarker}
           editingMarkerId={editingMarkerId}
           markerSaving={markerSaving}
@@ -1500,6 +1520,8 @@ export default function PlannerClient({ username }: { username: string }) {
           onMarkerDateChange={setMarkerDate}
           onMarkerIsDdayChange={setMarkerIsDday}
           onMarkerPinnedChange={setMarkerPinned}
+          onMarkerBaseNotifyChange={setMarkerBaseNotify}
+          onMarkerBaseAlarmsChange={setMarkerBaseAlarms}
           onAddMarkerInterval={addMarkerInterval}
           onMarkerIntervalChange={updateMarkerInterval}
           onRemoveMarkerInterval={removeMarkerInterval}

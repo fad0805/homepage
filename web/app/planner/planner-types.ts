@@ -1,5 +1,7 @@
 // Shared planner UI types and labels.
 
+import type { CalendarAlarm } from "@/lib/calendar-alarms";
+
 export type ScheduleType = "single" | "range";
 export type TaskScheduleType = ScheduleType | "undated";
 export type TaskStatus = "active" | "inactive" | "trashed";
@@ -84,6 +86,8 @@ export interface PlannerSpecialDate {
   month: number | null;
   day: number | null;
   pinned: boolean;
+  notify: boolean;
+  alarms: CalendarAlarm[];
   created_at: string;
   updated_at: string;
 }
@@ -97,11 +101,15 @@ export type PlannerDateMarkerIntervalUnit = "day" | "year";
 export interface PlannerDateMarkerInterval {
   unit: PlannerDateMarkerIntervalUnit;
   value: number;
+  notify: boolean;
+  alarms: CalendarAlarm[];
 }
 
 export interface PlannerDateMarkerIntervalInput {
   unit: PlannerDateMarkerIntervalUnit;
   value: string;
+  notify: boolean;
+  alarms: CalendarAlarm[];
 }
 
 export interface PlannerDateMarker {
@@ -112,6 +120,8 @@ export interface PlannerDateMarker {
   is_dday: boolean;
   pinned: boolean;
   intervals: PlannerDateMarkerInterval[];
+  base_notify: boolean;
+  base_alarms: CalendarAlarm[];
   marker: string;
   created_at: string;
   updated_at: string;

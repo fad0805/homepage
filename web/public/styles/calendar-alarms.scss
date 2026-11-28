@@ -1,0 +1,75 @@
+.calendar-alarm-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--input-background) 62%, transparent);
+}
+
+.calendar-alarm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.calendar-alarm-row select {
+  width: auto;
+  min-width: 4.6rem;
+  padding: 0.28rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--title-color) 24%, transparent);
+  border-radius: 0.4rem;
+  background: var(--input-background);
+  color: var(--foreground);
+  font-size: 0.7rem;
+}
+
+/* The planner form sets select widths to 100%; keep alarm controls compact. */
+.planner-form .calendar-alarm-row select {
+  width: auto;
+  min-width: 4.6rem;
+  flex: 0 0 auto;
+  padding: 0.28rem 0.4rem;
+  font-size: 0.7rem;
+}
+
+.calendar-alarm-remove {
+  padding: 0.22rem 0.45rem;
+  border: 0;
+  border-radius: 0.42rem;
+  background: transparent;
+  color: #b34a4a;
+  font-size: 0.64rem;
+  cursor: pointer;
+  opacity: 0.72;
+}
+
+.calendar-alarm-remove:hover:not(:disabled) {
+  background: color-mix(in srgb, #b07a4a 12%, transparent);
+  opacity: 1;
+}
+
+.calendar-alarm-add {
+  align-self: flex-start;
+  padding: 0.22rem 0.45rem;
+  border: 0;
+  border-radius: 0.42rem;
+  background: transparent;
+  color: var(--title-color);
+  font-size: 0.64rem;
+  cursor: pointer;
+  opacity: 0.72;
+}
+
+.calendar-alarm-add:hover:not(:disabled) {
+  background: var(--planner-soft-bg);
+  opacity: 1;
+}
+
+.calendar-alarm-empty {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 0.68rem;
+  opacity: 0.6;
+}

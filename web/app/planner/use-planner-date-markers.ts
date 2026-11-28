@@ -7,6 +7,9 @@ import {
 } from "react";
 
 import { apiFetch } from "@/lib/api";
+import {
+  type CalendarAlarm,
+} from "@/lib/calendar-alarms";
 
 import type {
   PlannerDateMarker,
@@ -40,6 +43,10 @@ export function usePlannerDateMarkers({
   const [markerIntervals, setMarkerIntervals] = useState<
     PlannerDateMarkerIntervalInput[]
   >([]);
+  const [markerBaseNotify, setMarkerBaseNotify] = useState(false);
+  const [markerBaseAlarms, setMarkerBaseAlarms] = useState<CalendarAlarm[]>(
+    [],
+  );
   const [markerSaving, setMarkerSaving] = useState(false);
 
   const loadDateMarkers = useCallback(async () => {
@@ -103,6 +110,8 @@ export function usePlannerDateMarkers({
     setMarkerIsDday(false);
     setMarkerPinned(false);
     setMarkerIntervals([]);
+    setMarkerBaseNotify(false);
+    setMarkerBaseAlarms([]);
   };
 
   const startEditingMarker = (item: PlannerDateMarker) => {
@@ -116,15 +125,24 @@ export function usePlannerDateMarkers({
       (item.intervals ?? []).map((interval) => ({
         unit: interval.unit,
         value: String(interval.value),
+        notify: interval.notify,
+        alarms: interval.alarms ?? [],
       })),
     );
+    setMarkerBaseNotify(item.base_notify);
+    setMarkerBaseAlarms(item.base_alarms ?? []);
     onError(null);
   };
 
   const addMarkerInterval = () => {
     setMarkerIntervals((previous) => [
       ...previous,
-      { unit: "day", value: "" },
+      {
+        unit: "day",
+        value: "",
+        notify: false,
+        alarms: [],
+      },
     ]);
   };
 
@@ -171,7 +189,12 @@ export function usePlannerDateMarkers({
       const key = `${item.unit}:${value}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      intervals.push({ unit: item.unit, value });
+      intervals.push({
+        unit: item.unit,
+        value,
+        notify: item.notify,
+        alarms: item.alarms,
+      });
     }
     return intervals;
   };
@@ -202,6 +225,8 @@ export function usePlannerDateMarkers({
       is_dday: markerIsDday,
       pinned: markerIsDday ? markerPinned : false,
       intervals,
+      base_notify: markerIsDday ? markerBaseNotify : false,
+      base_alarms: markerIsDday ? markerBaseAlarms : [],
     };
     try {
       if (editingMarkerId !== null) {
@@ -303,6 +328,10 @@ export function usePlannerDateMarkers({
     markerPinned,
     setMarkerPinned,
     markerIntervals,
+    markerBaseNotify,
+    setMarkerBaseNotify,
+    markerBaseAlarms,
+    setMarkerBaseAlarms,
     markerSaving,
     ddayMarkers,
     topDdays,

@@ -1,4 +1,10 @@
-import type { FormEventHandler } from "react";
+import { useState, type FormEventHandler, type ReactNode } from "react";
+
+import { CalendarAlarmSettings } from "@/components/calendar-alarm-settings";
+import {
+  DEFAULT_CALENDAR_ALARM,
+  type CalendarAlarm,
+} from "@/lib/calendar-alarms";
 
 import type {
   CalendarModalTab,
@@ -10,21 +16,30 @@ import type {
 import { formatDateOnly, specialDdayLabel } from "./planner-utils";
 
 interface PlannerSpecialModalProps {
-  tab: CalendarModalTab;
-  onTabChange: (tab: CalendarModalTab) => void;
+  tab: CalendarModalTab;  onTabChange: (tab: CalendarModalTab) => void;
 
   specialTitle: string;
   specialMonth: number;
   specialDay: number;
+  specialNotify: boolean;
+  specialAlarms: CalendarAlarm[];
+  specialDates: PlannerSpecialDate[];
   editingSpecial: PlannerSpecialDate | null;
   editingSpecialId: number | null;
   specialSaving: boolean;
   onSpecialTitleChange: (title: string) => void;
   onSpecialMonthChange: (month: number) => void;
   onSpecialDayChange: (day: number) => void;
+  onSpecialNotifyChange: (notify: boolean) => void;
+  onSpecialAlarmsChange: (alarms: CalendarAlarm[]) => void;
   onSubmitSpecial: FormEventHandler<HTMLFormElement>;
   onDeleteSpecial: (item: PlannerSpecialDate) => void;
   onResetSpecial: () => void;
+  onStartEditSpecial: (item: PlannerSpecialDate) => void;
+  onToggleSpecialNotify: (
+    item: PlannerSpecialDate,
+    notify: boolean,
+  ) => void;
 
   ddayCount: number;
   filteredDdays: PlannerDateMarker[];
@@ -34,6 +49,8 @@ interface PlannerSpecialModalProps {
   markerIsDday: boolean;
   markerPinned: boolean;
   markerIntervals: PlannerDateMarkerIntervalInput[];
+  markerBaseNotify: boolean;
+  markerBaseAlarms: CalendarAlarm[];
   editingMarker: PlannerDateMarker | null;
   editingMarkerId: number | null;
   markerSaving: boolean;
@@ -43,6 +60,8 @@ interface PlannerSpecialModalProps {
   onMarkerDateChange: (date: string) => void;
   onMarkerIsDdayChange: (isDday: boolean) => void;
   onMarkerPinnedChange: (pinned: boolean) => void;
+  onMarkerBaseNotifyChange: (notify: boolean) => void;
+  onMarkerBaseAlarmsChange: (alarms: CalendarAlarm[]) => void;
   onAddMarkerInterval: () => void;
   onMarkerIntervalChange: (
     index: number,
@@ -59,21 +78,67 @@ interface PlannerSpecialModalProps {
   onClose: () => void;
 }
 
+interface CollapsibleSectionProps {
+  title: string;
+  count: number;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}
+
+function CollapsibleSection({
+  title,
+  count,
+  defaultOpen = false,
+  children,
+}: CollapsibleSectionProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className={`planner-special-collapsible${open ? " is-open" : ""}`}>
+      <button
+        type="button"
+        className="planner-special-collapsible-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((previous) => !previous)}
+      >
+        <span>
+          {title} <span className="planner-special-collapsible-count">({count})</span>
+        </span>
+        <span
+          className="planner-special-collapsible-chevron"
+          aria-hidden="true"
+        >
+          ⌄
+        </span>
+      </button>
+      {open ? (
+        <div className="planner-special-collapsible-body">{children}</div>
+      ) : null}
+    </section>
+  );
+}
+
 export function PlannerSpecialModal({
   tab,
   onTabChange,
   specialTitle,
   specialMonth,
   specialDay,
+  specialNotify,
+  specialAlarms,
+  specialDates,
   editingSpecial,
   editingSpecialId,
   specialSaving,
   onSpecialTitleChange,
   onSpecialMonthChange,
   onSpecialDayChange,
+  onSpecialNotifyChange,
+  onSpecialAlarmsChange,
   onSubmitSpecial,
   onDeleteSpecial,
   onResetSpecial,
+  onStartEditSpecial,
+  onToggleSpecialNotify,
   ddayCount,
   filteredDdays,
   markerTitle,
@@ -82,6 +147,8 @@ export function PlannerSpecialModal({
   markerIsDday,
   markerPinned,
   markerIntervals,
+  markerBaseNotify,
+  markerBaseAlarms,
   editingMarker,
   editingMarkerId,
   markerSaving,
@@ -91,6 +158,8 @@ export function PlannerSpecialModal({
   onMarkerDateChange,
   onMarkerIsDdayChange,
   onMarkerPinnedChange,
+  onMarkerBaseNotifyChange,
+  onMarkerBaseAlarmsChange,
   onAddMarkerInterval,
   onMarkerIntervalChange,
   onRemoveMarkerInterval,
@@ -138,24 +207,18 @@ export function PlannerSpecialModal({
           <button
             type="button"
             role="tab"
-            aria-selected={tab === "marker"}
-            className={tab === "marker" ? "is-active" : ""}
+            aria-selected={tab === "marker" || tab === "dday"}
+            className={
+              tab === "marker" || tab === "dday" ? "is-active" : ""
+            }
             onClick={() => onTabChange("marker")}
           >
             마커
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "dday"}
-            className={tab === "dday" ? "is-active" : ""}
-            onClick={() => onTabChange("dday")}
-          >
-            디데이 {ddayCount}
-          </button>
         </div>
 
         {tab === "yearly" ? (
+          <>
           <form className="planner-form is-modal" onSubmit={onSubmitSpecial}>
             <label>
               <span>이름</span>
@@ -199,6 +262,32 @@ export function PlannerSpecialModal({
                 />
               </label>
             </div>
+            <label className="planner-checkbox">
+              <input
+                type="checkbox"
+                checked={specialNotify}
+                disabled={specialSaving}
+                onChange={(event) => {
+                  onSpecialNotifyChange(event.target.checked);
+                  if (
+                    event.target.checked &&
+                    specialAlarms.length === 0
+                  ) {
+                    onSpecialAlarmsChange([
+                      { ...DEFAULT_CALENDAR_ALARM },
+                    ]);
+                  }
+                }}
+              />
+              <span>알림</span>
+            </label>
+            {specialNotify ? (
+              <CalendarAlarmSettings
+                alarms={specialAlarms}
+                onChange={onSpecialAlarmsChange}
+                disabled={specialSaving}
+              />
+            ) : null}
             <div className="planner-form-actions">
               {editingSpecial !== null ? (
                 <button
@@ -232,7 +321,52 @@ export function PlannerSpecialModal({
               </button>
             </div>
           </form>
-        ) : tab === "marker" ? (
+          <CollapsibleSection
+            title="기념일 목록"
+            count={specialDates.length}
+          >
+            <div className="planner-special-list">
+              {specialDates.length === 0 ? (
+                <p className="planner-empty">
+                  아직 등록된 기념일이 없습니다.
+                </p>
+              ) : (
+                specialDates.map((item) => (
+                  <div className="planner-special-item" key={item.id}>
+                    <button
+                      type="button"
+                      className="planner-special-main"
+                      onClick={() => onStartEditSpecial(item)}
+                    >
+                      <strong>{item.title}</strong>
+                      <span>
+                        {item.month}월 {item.day}일
+                      </span>
+                    </button>
+                    <label className="planner-checkbox planner-special-notify">
+                      <input
+                        type="checkbox"
+                        checked={item.notify}
+                        disabled={specialSaving}
+                        onChange={(event) =>
+                          onToggleSpecialNotify(
+                            item,
+                            event.target.checked,
+                          )
+                        }
+                      />
+                      <span>
+                        {item.notify ? "알림 켜짐" : "알림 꺼짐"}
+                      </span>
+                    </label>
+                  </div>
+                ))
+              )}
+            </div>
+          </CollapsibleSection>
+          </>
+        ) : (
+          <>
           <form className="planner-form is-modal" onSubmit={onSubmitMarker}>
             <label>
               <span>이름</span>
@@ -297,6 +431,32 @@ export function PlannerSpecialModal({
                   />
                   <span>날짜 상세에 D+ 카운트로 고정 표시</span>
                 </label>
+                <label className="planner-checkbox planner-special-pin">
+                  <input
+                    type="checkbox"
+                    checked={markerBaseNotify}
+                    disabled={markerSaving}
+                    onChange={(event) => {
+                      onMarkerBaseNotifyChange(event.target.checked);
+                      if (
+                        event.target.checked &&
+                        markerBaseAlarms.length === 0
+                      ) {
+                        onMarkerBaseAlarmsChange([
+                          { ...DEFAULT_CALENDAR_ALARM },
+                        ]);
+                      }
+                    }}
+                  />
+                  <span>원래 날짜 알림</span>
+                </label>
+                {markerBaseNotify ? (
+                  <CalendarAlarmSettings
+                    alarms={markerBaseAlarms}
+                    onChange={onMarkerBaseAlarmsChange}
+                    disabled={markerSaving}
+                  />
+                ) : null}
                 <div className="planner-marker-intervals">
                   <span className="planner-marker-intervals-label">
                     달력 표시 간격
@@ -305,46 +465,75 @@ export function PlannerSpecialModal({
                     <div className="planner-marker-interval-list">
                       {markerIntervals.map((interval, index) => (
                         <div
-                          className="planner-marker-interval-row"
+                          className="planner-marker-interval-item"
                           key={index}
                         >
-                          <input
-                            type="number"
-                            min={1}
-                            max={3650}
-                            step={1}
-                            value={interval.value}
-                            placeholder={
-                              interval.unit === "year" ? "1" : "100"
-                            }
-                            aria-label="달력 표시 간격 값"
-                            onChange={(event) =>
-                              onMarkerIntervalChange(index, {
-                                value: event.target.value,
-                              })
-                            }
-                          />
-                          <select
-                            value={interval.unit}
-                            aria-label="달력 표시 간격 단위"
-                            onChange={(event) =>
-                              onMarkerIntervalChange(index, {
-                                unit: event.target
-                                  .value as PlannerDateMarkerIntervalUnit,
-                              })
-                            }
-                          >
-                            <option value="day">일마다</option>
-                            <option value="year">년마다</option>
-                          </select>
-                          <button
-                            type="button"
-                            className="planner-text-button is-danger"
-                            aria-label="달력 표시 간격 삭제"
-                            onClick={() => onRemoveMarkerInterval(index)}
-                          >
-                            삭제
-                          </button>
+                          <div className="planner-marker-interval-row">
+                            <input
+                              type="number"
+                              min={1}
+                              max={3650}
+                              step={1}
+                              value={interval.value}
+                              placeholder={
+                                interval.unit === "year" ? "1" : "100"
+                              }
+                              aria-label="달력 표시 간격 값"
+                              onChange={(event) =>
+                                onMarkerIntervalChange(index, {
+                                  value: event.target.value,
+                                })
+                              }
+                            />
+                            <select
+                              value={interval.unit}
+                              aria-label="달력 표시 간격 단위"
+                              onChange={(event) =>
+                                onMarkerIntervalChange(index, {
+                                  unit: event.target
+                                    .value as PlannerDateMarkerIntervalUnit,
+                                })
+                              }
+                            >
+                              <option value="day">일마다</option>
+                              <option value="year">년마다</option>
+                            </select>
+                            <label className="planner-checkbox planner-marker-notify">
+                              <input
+                                type="checkbox"
+                                checked={interval.notify}
+                                disabled={markerSaving}
+                                onChange={(event) => {
+                                  onMarkerIntervalChange(index, {
+                                    notify: event.target.checked,
+                                    alarms:
+                                      event.target.checked &&
+                                      interval.alarms.length === 0
+                                        ? [{ ...DEFAULT_CALENDAR_ALARM }]
+                                        : interval.alarms,
+                                  });
+                                }}
+                              />
+                              <span>알림</span>
+                            </label>
+                            <button
+                              type="button"
+                              className="planner-text-button is-danger"
+                              aria-label="달력 표시 간격 삭제"
+                              onClick={() => onRemoveMarkerInterval(index)}
+                            >
+                              삭제
+                            </button>
+                          </div>
+                          {interval.notify ? (
+                            <CalendarAlarmSettings
+                              alarms={interval.alarms}
+                              onChange={(alarms) =>
+                                onMarkerIntervalChange(index, { alarms })
+                              }
+                              disabled={markerSaving}
+                            />
+                          ) : null}
                         </div>
                       ))}
                     </div>
@@ -396,8 +585,11 @@ export function PlannerSpecialModal({
               </button>
             </div>
           </form>
-        ) : (
-          <div className="planner-special-manager">
+          <CollapsibleSection
+            title="디데이 목록"
+            count={ddayCount}
+            defaultOpen={tab === "dday"}
+          >
             <input
               type="search"
               className="planner-special-search"
@@ -409,8 +601,7 @@ export function PlannerSpecialModal({
               }
             />
             <p className="planner-marker-hint">
-              단순 마커는 목록에 표시하지 않습니다. 달력이나 날짜
-              상세에서 마커를 눌러 내용을 확인하세요.
+              마커를 누르면 내용을 수정할 수 있습니다.
             </p>
             <div className="planner-special-list">
               {filteredDdays.length === 0 ? (
@@ -461,7 +652,8 @@ export function PlannerSpecialModal({
                 ))
               )}
             </div>
-          </div>
+          </CollapsibleSection>
+          </>
         )}
       </div>
     </div>

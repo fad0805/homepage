@@ -2,6 +2,8 @@
 
 from .common import *  # noqa: F401,F403
 
+from crud import calendar_reminders
+
 
 SPECIAL_DATE_START = date(1900, 1, 1)
 
@@ -22,6 +24,8 @@ def _special_date_dict(routine: BookmarkRoutine) -> dict[str, Any]:
         "pinned": bool(routine.calendar_pinned)
         if kind == "dday"
         else False,
+        "notify": bool(routine.notify_enabled),
+        "alarms": routine.notify_alarms or [],
         "created_at": routine.created_at,
         "updated_at": routine.updated_at,
     }
@@ -152,6 +156,11 @@ def create_special_date(
         active=True,
         calendar_only=True,
         calendar_pinned=pinned,
+        notify_enabled=bool(payload.notify),
+        notify_alarms=_clean_calendar_alarms(
+            payload.alarms,
+            notify=bool(payload.notify),
+        ),
         position=(max_position or -1) + 1,
     )
     _apply_special_date_schedule(
@@ -233,6 +242,13 @@ def update_special_date(
         )
     else:
         routine.calendar_pinned = False
+    if "notify" in data and data["notify"] is not None:
+        routine.notify_enabled = bool(data["notify"])
+    if "alarms" in data:
+        routine.notify_alarms = _clean_calendar_alarms(
+            data["alarms"],
+            notify=bool(routine.notify_enabled),
+        )
     _clear_special_date_stats(db, routine.id)
     db.commit()
     db.refresh(routine)
@@ -259,6 +275,12 @@ def delete_special_date(
             detail="기념일을 찾을 수 없습니다.",
         )
     _clear_special_date_stats(db, routine.id)
+    calendar_reminders.delete_for_source(
+        db,
+        user_id=user_id,
+        source_type="special_date",
+        source_id=routine.id,
+    )
     db.delete(routine)
     db.commit()
     return {"success": True}

@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from core import audit as _planner_audit  # noqa: F401 - registers history hooks
 from core.bookmark_retention import bookmark_retention_loop
+from core.calendar_reminders import calendar_reminder_loop
 from core.chapter_draft_cleanup import chapter_draft_cleanup_loop
 from core.config import API_DOCS_ENABLED, ENVIRONMENT
 from core.image_cleanup import image_cleanup_loop
@@ -69,6 +70,7 @@ async def lifespan(app:FastAPI):
     manuscript_trash_task = asyncio.create_task(manuscript_trash_cleanup_loop())
     image_cleanup_task = asyncio.create_task(image_cleanup_loop())
     reminder_task = asyncio.create_task(reminder_loop())
+    calendar_reminder_task = asyncio.create_task(calendar_reminder_loop())
     try:
         yield
     finally:
@@ -79,6 +81,7 @@ async def lifespan(app:FastAPI):
         manuscript_trash_task.cancel()
         image_cleanup_task.cancel()
         reminder_task.cancel()
+        calendar_reminder_task.cancel()
         with suppress(asyncio.CancelledError):
             await mastodon_task
         with suppress(asyncio.CancelledError):
@@ -93,6 +96,8 @@ async def lifespan(app:FastAPI):
             await image_cleanup_task
         with suppress(asyncio.CancelledError):
             await reminder_task
+        with suppress(asyncio.CancelledError):
+            await calendar_reminder_task
 
 app = FastAPI(
     lifespan=lifespan,

@@ -2,6 +2,8 @@
 
 from .common import *  # noqa: F401,F403
 
+from crud import calendar_reminders
+
 
 def _marker_char(title: str) -> str:
     cleaned = (title or "").strip()
@@ -17,9 +19,13 @@ def _clean_intervals(
         if isinstance(item, dict):
             unit = item.get("unit")
             value = item.get("value")
+            notify = bool(item.get("notify"))
+            alarms = item.get("alarms")
         else:
             unit = getattr(item, "unit", None)
             value = getattr(item, "value", None)
+            notify = bool(getattr(item, "notify", False))
+            alarms = getattr(item, "alarms", None)
         if unit not in ("day", "year"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -41,7 +47,17 @@ def _clean_intervals(
         if key in seen:
             continue
         seen.add(key)
-        cleaned.append({"unit": unit, "value": amount})
+        cleaned.append(
+            {
+                "unit": unit,
+                "value": amount,
+                "notify": notify,
+                "alarms": _clean_calendar_alarms(
+                    alarms,
+                    notify=notify,
+                ),
+            }
+        )
     return cleaned
 
 
@@ -54,6 +70,8 @@ def _date_marker_dict(marker: BookmarkDateMarker) -> dict[str, Any]:
         "is_dday": bool(marker.is_dday),
         "pinned": bool(marker.pinned),
         "intervals": marker.intervals or [],
+        "base_notify": bool(marker.base_notify),
+        "base_alarms": marker.base_alarms or [],
         "marker": _marker_char(marker.title),
         "created_at": marker.created_at,
         "updated_at": marker.updated_at,
@@ -66,8 +84,14 @@ def _normalize_date_marker(
     if not marker.is_dday:
         marker.pinned = False
         marker.intervals = []
+        marker.base_notify = False
+        marker.base_alarms = []
     else:
-        marker.intervals = marker.intervals or []
+        marker.intervals = _clean_intervals(marker.intervals)
+        marker.base_alarms = _clean_calendar_alarms(
+            marker.base_alarms,
+            notify=bool(marker.base_notify),
+        )
 
 
 def list_date_markers(db: Session, user_id: int) -> dict[str, Any]:
@@ -101,6 +125,11 @@ def create_date_marker(
         is_dday=bool(payload.is_dday),
         pinned=bool(payload.pinned),
         intervals=_clean_intervals(payload.intervals),
+        base_notify=bool(payload.base_notify),
+        base_alarms=_clean_calendar_alarms(
+            payload.base_alarms,
+            notify=bool(payload.base_notify),
+        ),
     )
     _normalize_date_marker(marker)
     db.add(marker)
@@ -142,6 +171,13 @@ def update_date_marker(
         marker.pinned = bool(data["pinned"])
     if "intervals" in data:
         marker.intervals = _clean_intervals(data["intervals"])
+    if "base_notify" in data and data["base_notify"] is not None:
+        marker.base_notify = bool(data["base_notify"])
+    if "base_alarms" in data:
+        marker.base_alarms = _clean_calendar_alarms(
+            data["base_alarms"],
+            notify=bool(marker.base_notify),
+        )
 
     _normalize_date_marker(marker)
     db.commit()
@@ -167,6 +203,12 @@ def delete_date_marker(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="날짜 마커를 찾을 수 없습니다.",
         )
+    calendar_reminders.delete_for_source(
+        db,
+        user_id=user_id,
+        source_type="date_marker",
+        source_id=marker.id,
+    )
     db.delete(marker)
     db.commit()
     return {"success": True}

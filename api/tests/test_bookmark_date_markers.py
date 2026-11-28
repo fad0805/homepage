@@ -61,8 +61,18 @@ class BookmarkDateMarkerTests(BookmarkDatabaseTestCase, unittest.TestCase):
         self.assertEqual(
             created["intervals"],
             [
-                {"unit": "day", "value": 100},
-                {"unit": "year", "value": 1},
+                {
+                    "unit": "day",
+                    "value": 100,
+                    "notify": False,
+                    "alarms": [],
+                },
+                {
+                    "unit": "year",
+                    "value": 1,
+                    "notify": False,
+                    "alarms": [],
+                },
             ],
         )
 
@@ -93,7 +103,14 @@ class BookmarkDateMarkerTests(BookmarkDatabaseTestCase, unittest.TestCase):
 
         self.assertEqual(
             updated["intervals"],
-            [{"unit": "year", "value": 1}],
+            [
+                {
+                    "unit": "year",
+                    "value": 1,
+                    "notify": False,
+                    "alarms": [],
+                }
+            ],
         )
 
     def test_update_clears_dday_only_fields_when_disabled(self) -> None:

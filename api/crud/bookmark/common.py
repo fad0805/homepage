@@ -21,6 +21,8 @@ from models.bookmark import (
     BookmarkRoutineMonthlyStat,
 )
 from schemas.bookmark import (
+    CALENDAR_ALARM_MAX,
+    CALENDAR_ALARM_TIMES,
     BookmarkDateMarkerCreate,
     BookmarkDateMarkerUpdate,
     BookmarkDayMetaUpdate,
@@ -76,6 +78,58 @@ def _utc_naive_now() -> datetime:
 
 def _kst_today() -> date:
     return datetime.now(KST).date()
+
+
+def _clean_calendar_alarms(
+    values: list[Any] | None,
+    *,
+    notify: bool,
+) -> list[dict[str, Any]]:
+    """Validate and normalize D-day/anniversary notification settings."""
+    cleaned: list[dict[str, Any]] = []
+    seen: set[tuple[int, str]] = set()
+    for item in values or []:
+        if isinstance(item, dict):
+            offset = item.get("offset")
+            time_of_day = item.get("time")
+        else:
+            offset = getattr(item, "offset", None)
+            time_of_day = getattr(item, "time", None)
+        try:
+            offset_value = int(offset)
+        except (TypeError, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="알림 날짜는 당일 또는 전일만 선택할 수 있습니다.",
+            ) from None
+        if offset_value not in (0, -1):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="알림 날짜는 당일 또는 전일만 선택할 수 있습니다.",
+            )
+        time_value = str(time_of_day or "")
+        if time_value not in CALENDAR_ALARM_TIMES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="지원하지 않는 알림 시각입니다.",
+            )
+        key = (offset_value, time_value)
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append({"offset": offset_value, "time": time_value})
+
+    if notify and not cleaned:
+        cleaned.append({"offset": 0, "time": "09:00"})
+    if len(cleaned) > CALENDAR_ALARM_MAX:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"알림은 한 항목당 최대 {CALENDAR_ALARM_MAX}개까지 "
+                "설정할 수 있습니다."
+            ),
+        )
+    return cleaned
 
 
 def _clean_title(value: str | None) -> str:

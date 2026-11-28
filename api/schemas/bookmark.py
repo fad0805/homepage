@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 BookmarkPeriodType = Literal["year", "quarter", "month", "week", "day"]
 BookmarkRoutineFrequency = Literal[
@@ -14,6 +14,36 @@ BookmarkRoutineFrequency = Literal[
 BookmarkTrackingMode = Literal["count", "date"]
 BookmarkSpecialDateKind = Literal["yearly", "dday"]
 
+CALENDAR_ALARM_TIMES = (
+    "00:00",
+    "07:00",
+    "09:00",
+    "12:00",
+    "18:00",
+)
+CALENDAR_ALARM_MAX = 10
+
+
+class BookmarkCalendarAlarm(BaseModel):
+    """One notification for a D-day interval or an anniversary."""
+
+    offset: int = Field(default=0, ge=-1, le=0)
+    time: str = "09:00"
+
+    @field_validator("offset")
+    @classmethod
+    def validate_offset(cls, value: int) -> int:
+        if value not in (0, -1):
+            raise ValueError("알림 날짜는 당일 또는 전일만 선택할 수 있습니다.")
+        return value
+
+    @field_validator("time")
+    @classmethod
+    def validate_time(cls, value: str) -> str:
+        if value not in CALENDAR_ALARM_TIMES:
+            raise ValueError("지원하지 않는 알림 시각입니다.")
+        return value
+
 
 class BookmarkSpecialDateCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
@@ -22,6 +52,8 @@ class BookmarkSpecialDateCreate(BaseModel):
     month: int | None = Field(default=None, ge=1, le=12)
     day: int | None = Field(default=None, ge=1, le=31)
     pinned: bool = False
+    notify: bool = False
+    alarms: list[BookmarkCalendarAlarm] = Field(default_factory=list)
 
 
 class BookmarkSpecialDateUpdate(BaseModel):
@@ -31,6 +63,8 @@ class BookmarkSpecialDateUpdate(BaseModel):
     month: int | None = Field(default=None, ge=1, le=12)
     day: int | None = Field(default=None, ge=1, le=31)
     pinned: bool | None = None
+    notify: bool | None = None
+    alarms: list[BookmarkCalendarAlarm] | None = None
 
 
 class BookmarkSpecialDateRead(BaseModel):
@@ -41,6 +75,8 @@ class BookmarkSpecialDateRead(BaseModel):
     month: int | None = None
     day: int | None = None
     pinned: bool = False
+    notify: bool = False
+    alarms: list[BookmarkCalendarAlarm] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 
@@ -60,6 +96,8 @@ BookmarkDateMarkerIntervalUnit = Literal["day", "year"]
 class BookmarkDateMarkerInterval(BaseModel):
     unit: BookmarkDateMarkerIntervalUnit
     value: int = Field(ge=1, le=3650)
+    notify: bool = False
+    alarms: list[BookmarkCalendarAlarm] = Field(default_factory=list)
 
 
 class BookmarkDateMarkerCreate(BaseModel):
@@ -71,6 +109,10 @@ class BookmarkDateMarkerCreate(BaseModel):
     intervals: list[BookmarkDateMarkerInterval] = Field(
         default_factory=list
     )
+    base_notify: bool = False
+    base_alarms: list[BookmarkCalendarAlarm] = Field(
+        default_factory=list
+    )
 
 
 class BookmarkDateMarkerUpdate(BaseModel):
@@ -80,6 +122,8 @@ class BookmarkDateMarkerUpdate(BaseModel):
     is_dday: bool | None = None
     pinned: bool | None = None
     intervals: list[BookmarkDateMarkerInterval] | None = None
+    base_notify: bool | None = None
+    base_alarms: list[BookmarkCalendarAlarm] | None = None
 
 
 class BookmarkDateMarkerRead(BaseModel):
@@ -90,6 +134,10 @@ class BookmarkDateMarkerRead(BaseModel):
     is_dday: bool
     pinned: bool
     intervals: list[BookmarkDateMarkerInterval] = Field(
+        default_factory=list
+    )
+    base_notify: bool = False
+    base_alarms: list[BookmarkCalendarAlarm] = Field(
         default_factory=list
     )
     marker: str
