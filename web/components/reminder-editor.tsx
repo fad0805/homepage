@@ -38,7 +38,7 @@ interface ReminderEditorProps {
 }
 
 export interface ReminderEditorHandle {
-  save: () => Promise<void>;
+  save: (sourceId?: number) => Promise<void>;
   isDirty: () => boolean;
 }
 
@@ -116,12 +116,12 @@ export const ReminderEditor = forwardRef<
   };
 
   const load = useCallback(async () => {
-    clearPending();
     if (!sourceId) {
       setReminders([]);
       loadedKey.current = null;
       return;
     }
+    clearPending();
     setLoading(true);
     try {
       const data = await apiFetch<RemindersResponse>(
@@ -141,15 +141,39 @@ export const ReminderEditor = forwardRef<
     }
   }, [clearPending, sourceId, sourceType]);
 
+  const refreshFor = useCallback(
+    async (targetSourceId: number) => {
+      clearPending();
+      setLoading(true);
+      try {
+        const data = await apiFetch<RemindersResponse>(
+          `/api/reminders?source_type=${sourceType}&source_id=${targetSourceId}`,
+        );
+        setReminders(data.reminders);
+        loadedKey.current = `${sourceType}:${targetSourceId}`;
+      } catch (reason) {
+        loadedKey.current = null;
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : "알림을 불러오지 못했습니다.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [clearPending, sourceType],
+  );
+
   useEffect(() => {
-    if (!open) return;
+    if (!open || !sourceId) return;
     const key = `${sourceType}:${sourceId}`;
     if (loadedKey.current === key) return;
     void load();
   }, [load, open, sourceId, sourceType]);
 
   const handleAdd = async () => {
-    if (!sourceId || busy || disabled) return;
+    if ((!sourceId && !deferSave) || busy || disabled) return;
     if (!isValidReminderTime(newTime)) {
       setError("알림 시각을 입력해주세요.");
       return;
@@ -170,7 +194,7 @@ export const ReminderEditor = forwardRef<
       const local: Reminder = {
         id: nextTempId.current--,
         source_type: sourceType,
-        source_id: sourceId,
+        source_id: sourceId ?? 0,
         reminder_date: reminderDate,
         time_of_day: newTime,
         enabled: true,
@@ -283,8 +307,9 @@ export const ReminderEditor = forwardRef<
     }
   };
 
-  const savePending = async () => {
-    if (!deferSave || !sourceId) return;
+  const savePending = async (targetSourceId?: number) => {
+    const targetId = targetSourceId ?? sourceId;
+    if (!deferSave || !targetId) return;
     const deletes = Array.from(pendingDeletes.current);
     const updates = Array.from(pendingUpdates.current.entries());
     const creates = [...pendingCreates.current];
@@ -311,7 +336,7 @@ export const ReminderEditor = forwardRef<
           method: "POST",
           body: JSON.stringify({
             source_type: reminder.source_type,
-            source_id: reminder.source_id,
+            source_id: targetId,
             ...(reminder.source_type === "task"
               ? { reminder_date: reminder.reminder_date }
               : {}),
@@ -320,14 +345,14 @@ export const ReminderEditor = forwardRef<
           }),
         });
       }
-      await load();
+      await refreshFor(targetId);
     } catch (reason) {
       const message =
         reason instanceof Error
           ? reason.message
           : "알림을 저장하지 못했습니다.";
       setError(message);
-      await load();
+      await refreshFor(targetId);
       throw reason instanceof Error ? reason : new Error(message);
     } finally {
       setBusy(false);
@@ -342,7 +367,7 @@ export const ReminderEditor = forwardRef<
       pendingCreates.current.length > 0,
   }));
 
-  if (!sourceId) {
+  if (!sourceId && !deferSave) {
     return (
       <section className="reminder-editor">
         <header className="reminder-editor-header">

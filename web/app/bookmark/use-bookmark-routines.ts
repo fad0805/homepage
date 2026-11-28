@@ -296,6 +296,7 @@ export function useBookmarkRoutines({
     setItemSaving(true);
     onError(null);
     try {
+      let targetRoutineId = editingRoutine?.id ?? null;
       if (editingRoutine) {
         await apiFetch<BookmarkRoutine>(
           `/api/bookmark/routines/${editingRoutine.id}`,
@@ -312,21 +313,28 @@ export function useBookmarkRoutines({
           },
         );
       } else {
-        await apiFetch<BookmarkRoutine>("/api/bookmark/routines", {
-          method: "POST",
-          body: JSON.stringify({
-            frequency: modalFrequency,
-            title: itemTitle,
-            notes: itemNotes || null,
-            category_id: routineCategoryId,
-            tracking_mode: mode,
-            target_count: targetCount,
-            ...schedule,
-          }),
-        });
+        const created = await apiFetch<BookmarkRoutine>(
+          "/api/bookmark/routines",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              frequency: modalFrequency,
+              title: itemTitle,
+              notes: itemNotes || null,
+              category_id: routineCategoryId,
+              tracking_mode: mode,
+              target_count: targetCount,
+              ...schedule,
+            }),
+          },
+        );
+        targetRoutineId = created.id;
+        // Keep the modal in edit mode if alarm saving fails, so a retry does
+        // not create a second routine.
+        setEditingRoutine(created);
       }
-      if (editingRoutine) {
-        await reminderRef.current?.save();
+      if (targetRoutineId) {
+        await reminderRef.current?.save(targetRoutineId);
       }
       closeRoutineModal();
       await loadPeriod();

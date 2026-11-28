@@ -370,9 +370,9 @@ export function PlannerTaskModal({
                 <span>고정 (비활성화되어도 자동 휴지통 이동 방지)</span>
               </label>
             )}
-            {editingId && !recordCompleted ? (
+            {!recordCompleted && !form.undated ? (
               <>
-                {editingTask?.status === "inactive" ? (
+                {editingId && editingTask?.status === "inactive" ? (
                   <p className="planner-form-hint">
                     비활성 일정은 복구하기 전까지 알림이 발송되지 않습니다.
                   </p>
@@ -381,8 +381,8 @@ export function PlannerTaskModal({
                   ref={reminderRef}
                   sourceType="task"
                   sourceId={editingId}
-                  minDate={form.undated ? null : form.startDate}
-                  maxDate={form.undated ? null : form.endDate}
+                  minDate={form.startDate}
+                  maxDate={form.endDate}
                   defaultCollapsed
                   deferSave
                 />

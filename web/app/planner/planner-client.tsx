@@ -947,22 +947,27 @@ export default function PlannerClient({ username }: { username: string }) {
             : null,
         pinned: form.pinned,
       };
+      let targetTaskId = editingId;
       if (editingId) {
         await apiFetch<PlannerTask>(`/api/planner/tasks/${editingId}`, {
           method: "PATCH",
           body: JSON.stringify(payload),
         });
       } else {
-        await apiFetch<PlannerTask>("/api/planner/tasks", {
+        const created = await apiFetch<PlannerTask>("/api/planner/tasks", {
           method: "POST",
           body: JSON.stringify({
             ...payload,
             inactive: createInactive,
           }),
         });
+        targetTaskId = created.id;
+        // If alarm saving fails, keep the modal in edit mode so a retry
+        // updates the created task instead of creating a duplicate.
+        setEditingId(created.id);
       }
-      if (editingId && !form.undated) {
-        await reminderRef.current?.save();
+      if (targetTaskId && !form.undated) {
+        await reminderRef.current?.save(targetTaskId);
       }
       closeTaskModal();
       await refresh();
