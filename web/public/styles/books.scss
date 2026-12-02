@@ -1112,9 +1112,10 @@ button.chapter-nearby__item {
     object-fit: contain;
     cursor: zoom-in;
 
-    /* Scrivener images carry explicit width/height; the editor honors those
-       without the default height cap. */
-    &[height] {
+    /* Images inserted or resized in the editor carry an explicit width, and
+       Scrivener images also carry explicit width/height. Honor those without
+       the default height cap so the saved layout matches the editor. */
+    &:is([width], [height]) {
       max-height: none;
     }
 
