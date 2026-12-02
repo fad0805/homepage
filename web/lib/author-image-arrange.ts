@@ -1,5 +1,6 @@
-import { type Node as PMNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
+import { dropPoint } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
 
 /** Set on a dragged image so the editor can move it instead of copying it. */
@@ -180,6 +181,22 @@ export function moveDraggedImage(view: EditorView, event: DragEvent): boolean {
   const target = findDropTarget(view, event);
   if (target.kind === "image" && target.pos === from) return true;
 
+  // An image is a block node, so it cannot live inside a paragraph. Snap a
+  // drop that landed on text to the nearest valid block boundary. This is the
+  // same calculation the drop cursor uses, so the image lands where the
+  // indicator showed instead of splitting the sentence at the pointer.
+  const snappedTarget: DropTarget =
+    target.kind === "fallback"
+      ? (() => {
+          const point = dropPoint(
+            doc,
+            target.pos,
+            new Slice(Fragment.from(source), 0, 0),
+          );
+          return point === null ? target : { kind: "fallback", pos: point };
+        })()
+      : target;
+
   // An image that is the only child of a row cannot be removed on its own:
   // the row requires at least one image, so remove the whole row instead.
   let deleteFrom = from;
@@ -193,10 +210,11 @@ export function moveDraggedImage(view: EditorView, event: DragEvent): boolean {
   const tr = view.state.tr;
   tr.delete(deleteFrom, deleteTo);
 
-  const targetRemoved = target.pos >= deleteFrom && target.pos < deleteTo;
+  const targetRemoved =
+    snappedTarget.pos >= deleteFrom && snappedTarget.pos < deleteTo;
   const effective: DropTarget = targetRemoved
     ? { kind: "fallback", pos: deleteFrom }
-    : target;
+    : snappedTarget;
   // Node-start positions stick to the node when the source was removed from
   // before it, so map with a negative association.
   const insertAt = tr.mapping.map(effective.pos, -1);

@@ -15,13 +15,14 @@ import {
 import { createPortal } from "react-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Extension, type Editor } from "@tiptap/core";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PMNode } from "@tiptap/pm/model";
 import {
   NodeSelection,
   Plugin,
   TextSelection,
   type EditorState,
 } from "@tiptap/pm/state";
+import { dropPoint } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
@@ -89,6 +90,22 @@ function getInsertionPosition(state: EditorState) {
   for (let depth = resolved.depth; depth > 0; depth -= 1) {
     if (resolved.node(depth).type.name === "imageRow") {
       return resolved.after(depth);
+    }
+  }
+
+  // A block image cannot live inside a paragraph. If the caret is in the middle
+  // of a sentence, inserting at the raw selection would split that paragraph
+  // and leave a stray line break when the image is moved later. Snap to the
+  // nearest valid block boundary instead.
+  if (selection instanceof TextSelection && resolved.parent.isTextblock) {
+    const imageType = state.schema.nodes.image;
+    if (imageType) {
+      const point = dropPoint(
+        doc,
+        position,
+        new Slice(Fragment.from(imageType.create()), 0, 0),
+      );
+      if (point !== null) return point;
     }
   }
 
