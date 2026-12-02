@@ -18,12 +18,6 @@ import { AUTHOR_IMAGE_MAX_HEIGHT_REM } from "@/config/author";
 
 export type AuthorImageAlign = "left" | "center" | "right";
 
-function getMaxImageHeight() {
-  const rootSize =
-    parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  return AUTHOR_IMAGE_MAX_HEIGHT_REM * rootSize;
-}
-
 function AuthorImageView({ node, updateAttributes, selected }: NodeViewProps) {
   const { src, alt, title, width, height, align, wrap, uploading } = node.attrs;
   const imgRef = useRef<HTMLImageElement>(null);
@@ -52,12 +46,14 @@ function AuthorImageView({ node, updateAttributes, selected }: NodeViewProps) {
           : image.naturalHeight > 0
             ? image.naturalWidth / image.naturalHeight
             : 1;
-      const maxHeight = getMaxImageHeight();
+      // The height limit only applies when an image is first inserted. Once the
+      // user drags the handle, allow it to grow up to the editor's content
+      // width even if that makes it taller than the initial cap.
       const container = image.closest(".admin-editor__content");
       const containerWidth = container
         ? container.getBoundingClientRect().width - 32
         : window.innerWidth;
-      const maxWidth = Math.min(containerWidth, maxHeight * ratio);
+      const maxWidth = containerWidth;
       const minWidth = Math.min(80, maxWidth);
 
       setResizing(true);
@@ -136,8 +132,12 @@ function AuthorImageView({ node, updateAttributes, selected }: NodeViewProps) {
               typeof width === "number" && typeof height === "number"
                 ? `${width} / ${height}`
                 : undefined,
+            // An explicit size means the image was inserted or resized by
+            // hand, so let it follow its aspect ratio instead of re-clamping
+            // the height (which would also shrink the visible width).
             maxHeight:
-              typeof height === "number" && height > 0
+              typeof width === "number" ||
+              (typeof height === "number" && height > 0)
                 ? "none"
                 : `${AUTHOR_IMAGE_MAX_HEIGHT_REM}rem`,
             maxWidth: "100%",

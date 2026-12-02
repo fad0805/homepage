@@ -157,8 +157,14 @@
   img {
     max-width: 100%;
     height: auto;
-    max-height: 15.7rem;
     border-radius: 0.25rem;
+
+    /* Images inserted or resized in the editor carry an explicit width and
+       keep it. Only legacy/width-less images are capped to the ten-line
+       height. */
+    &:not([width]) {
+      max-height: 15.7rem;
+    }
 
     &[data-align='center'] {
       display: block;
