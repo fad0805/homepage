@@ -981,8 +981,10 @@ button.chapter-nearby__item {
 
 .chapter-detail__body {
   margin-top: 1.2rem;
-  color: var(--input-text);
   min-width: 0;
+  width: var(--chapter-measure, 38.8rem);
+  max-width: 100%;
+  color: var(--input-text);
   overflow-wrap: anywhere;
   word-break: break-word;
 

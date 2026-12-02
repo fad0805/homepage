@@ -1280,7 +1280,9 @@ export const RichTextEditor = forwardRef<
   return (
     <div
       className={`admin-editor${compact ? " admin-editor--compact" : ""}${
-        variant === "chapter" ? " admin-editor--chapter" : ""
+        variant === "chapter"
+          ? " admin-editor--chapter admin-editor--book-chapter"
+          : ""
       }${
         variant === "workspace"
           ? " ms-editor ms-editor--workspace admin-editor--chapter"

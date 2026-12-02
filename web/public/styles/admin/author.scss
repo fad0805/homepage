@@ -94,6 +94,15 @@
   }
 }
 
+/* Use the same reading measure as the public chapter body so text wraps and
+   floated images sit exactly where they will after publishing. */
+.admin-editor--book-chapter {
+  .admin-editor__content .tiptap {
+    max-width: var(--chapter-measure, 38.8rem);
+    margin-inline: auto;
+  }
+}
+
 .admin-editor__toolbar {
   display: flex;
   flex-direction: column;

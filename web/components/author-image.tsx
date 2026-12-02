@@ -47,11 +47,13 @@ function AuthorImageView({ node, updateAttributes, selected }: NodeViewProps) {
             ? image.naturalWidth / image.naturalHeight
             : 1;
       // The height limit only applies when an image is first inserted. Once the
-      // user drags the handle, allow it to grow up to the editor's content
-      // width even if that makes it taller than the initial cap.
-      const container = image.closest(".admin-editor__content");
+      // user drags the handle, allow it to grow up to the editor's text column
+      // even if that makes it taller than the initial cap. The chapter editor
+      // narrows that column to the public reading measure, so the image cannot
+      // be made wider than the published column.
+      const container = image.closest(".tiptap");
       const containerWidth = container
-        ? container.getBoundingClientRect().width - 32
+        ? container.getBoundingClientRect().width
         : window.innerWidth;
       const maxWidth = containerWidth;
       const minWidth = Math.min(80, maxWidth);

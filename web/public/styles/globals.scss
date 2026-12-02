@@ -25,6 +25,9 @@ body {
   color-scheme: light;
 
   --site-content-width: 63vw;
+  /* Reading measure shared by the public chapter body and the chapter editor
+     so text wrapping and image sizes match. */
+  --chapter-measure: 38.8rem;
 
   --theme-main: var(--theme-light-main, #{$maintheme});
   --theme-sub: var(--theme-light-sub, #{$subtheme});
@@ -48,6 +51,19 @@ body {
 @media (width <= 768px) {
   :root {
     --site-content-width: 90vw;
+  }
+}
+
+/* Follow the public books layout so the chapter editor's text column stays the
+   same width as the published chapter body. Above 900px the side layout's
+   books grid reduces to: content - page padding - book list - gap - panel
+   padding. Below that the books list stacks, so the body can use the full
+   measure instead. */
+@media (min-width: 900px) {
+  :root {
+    --chapter-measure: calc(
+      (min(1180px, 96vw) - 344px) * 0.772727 - 25px
+    );
   }
 }
 
