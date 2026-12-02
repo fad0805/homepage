@@ -94,12 +94,62 @@
   }
 }
 
-/* Use the same reading measure as the public chapter body so text wraps and
-   floated images sit exactly where they will after publishing. */
+/* Use the same reading measure and typography as the public chapter body so
+   text wraps and floated images sit exactly where they will after publishing. */
 .admin-editor--book-chapter {
   .admin-editor__content .tiptap {
     max-width: var(--chapter-measure, 38.8rem);
     margin-inline: auto;
+    font-size: 0.92rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+
+    p {
+      margin: 0 0 0.7rem;
+      font-size: 0.92rem;
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+
+      &:empty {
+        min-height: 1.7em;
+        margin-bottom: 0;
+      }
+    }
+
+    ul,
+    ol {
+      margin: 0 0 0.7rem;
+      padding-left: 1.5rem;
+      font-size: 0.92rem;
+      line-height: 1.7;
+    }
+
+    li {
+      margin-bottom: 0.2rem;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    blockquote {
+      font-size: 0.9rem;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    h2,
+    h3 {
+      font-family: Eulyoo1945-SemiBold, Arial, Helvetica, sans-serif;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    code {
+      font-size: 0.88em;
+    }
   }
 }
 

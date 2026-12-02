@@ -55,14 +55,14 @@ body {
 }
 
 /* Follow the public books layout so the chapter editor's text column stays the
-   same width as the published chapter body. Above 900px the side layout's
-   books grid reduces to: content - page padding - book list - gap - panel
-   padding. Below that the books list stacks, so the body can use the full
-   measure instead. */
+   same width as the published chapter body. The editorial layout has the
+   narrowest chapter column, so using its measure also fits the wider side and
+   drawer layouts without the published body being clamped. Below 900px the
+   books list stacks and the body can use the full default measure instead. */
 @media (min-width: 900px) {
   :root {
     --chapter-measure: calc(
-      (min(1180px, 96vw) - 344px) * 0.772727 - 25px
+      (min(850px, 63vw) - 104px) * 0.772727 - 25px
     );
   }
 }
