@@ -611,34 +611,40 @@ export default function MemoClient({ username }: { username: string }) {
                     setNewContent(event.target.value);
                   }}
                 />
-                <button
-                  className="memo-primary"
-                  type="submit"
-                  disabled={creating || gameSaving || !newContent.trim()}
-                >
-                  {creating ? "추가 중..." : "추가"}
-                </button>
+                <div className="memo-input-actions">
+                  <button
+                    className="memo-primary"
+                    type="submit"
+                    disabled={creating || gameSaving || !newContent.trim()}
+                  >
+                    {creating ? "추가 중" : "추가"}
+                  </button>
+                  <div
+                    className="memo-game-bar"
+                    role="group"
+                    aria-label="미니게임"
+                  >
+                    {GAME_BUTTONS.map(({ key, label, title }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`memo-game-button${
+                          activeGame === key ? " is-active" : ""
+                        }`}
+                        aria-label={title}
+                        title={title}
+                        aria-expanded={activeGame === key}
+                        aria-controls={`memo-game-panel-${key}`}
+                        disabled={creating || gameSaving}
+                        onClick={() => toggleGame(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </form>
-            <div className="memo-game-bar" role="group" aria-label="미니게임">
-              {GAME_BUTTONS.map(({ key, label, title }) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`memo-game-button${
-                    activeGame === key ? " is-active" : ""
-                  }`}
-                  aria-label={title}
-                  title={title}
-                  aria-expanded={activeGame === key}
-                  aria-controls={`memo-game-panel-${key}`}
-                  disabled={creating || gameSaving}
-                  onClick={() => toggleGame(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
             {activeGame ? (
               <section
                 className="memo-game-panel"
