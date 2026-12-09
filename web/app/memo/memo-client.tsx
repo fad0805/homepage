@@ -12,6 +12,21 @@ import {
 import { Pagination } from "@/components/pagination";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/datetime";
+import {
+  flipCoin,
+  formatCoinMemo,
+  formatDiceMemo,
+  formatMessageMemo,
+  MEMO_GAME_DICE_MAX_COUNT,
+  MEMO_GAME_DICE_MAX_SIDES,
+  MEMO_GAME_MESSAGE_ITEM_MAX_LENGTH,
+  MEMO_GAME_MESSAGE_MAX_ITEMS,
+  MEMO_GAME_MESSAGE_MAX_LENGTH,
+  parseDiceNotation,
+  parseMessageOptions,
+  pickRandom,
+  rollDice,
+} from "@/lib/memo-games";
 import { toggleNoteCheckLine } from "@/lib/note-markdown";
 
 import { MemoContent } from "./memo-content";
@@ -20,6 +35,15 @@ import "@/public/styles/memo.scss";
 
 const MEMOS_PER_PAGE = 20;
 const MEMO_REFRESH_INTERVAL_MS = 60_000;
+const MEMO_GAME_MESSAGES_STORAGE_KEY = "memo-game-messages-v1";
+
+type GameKey = "message" | "dice" | "coin";
+
+const GAME_BUTTONS: { key: GameKey; label: string; title: string }[] = [
+  { key: "message", label: "🎯 메시지", title: "메시지 뽑기" },
+  { key: "dice", label: "🎲 주사위", title: "주사위" },
+  { key: "coin", label: "🪙 동전", title: "동전던지기" },
+];
 
 interface Memo {
   id: number;
@@ -54,6 +78,9 @@ export default function MemoClient({ username }: { username: string }) {
   const [page, setPage] = useState(1);
   const newMemoRef = useRef<HTMLTextAreaElement>(null);
   const editMemoRef = useRef<HTMLTextAreaElement>(null);
+  const gameMessageRef = useRef<HTMLTextAreaElement>(null);
+  const gameDiceRef = useRef<HTMLInputElement>(null);
+  const gameCoinRef = useRef<HTMLButtonElement>(null);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [savingId, setSavingId] = useState<number | null>(null);
@@ -62,6 +89,15 @@ export default function MemoClient({ username }: { username: string }) {
   const [checkSavingId, setCheckSavingId] = useState<number | null>(null);
   const checkSavingRef = useRef<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [activeGame, setActiveGame] = useState<GameKey | null>(null);
+  const [gameSaving, setGameSaving] = useState(false);
+  const [gameSaveError, setGameSaveError] = useState<string | null>(null);
+  const [gameRetryContent, setGameRetryContent] = useState<string | null>(
+    null,
+  );
+  const [messageInput, setMessageInput] = useState("");
+  const [diceInput, setDiceInput] = useState("2d6");
+  const messageStorageKey = `${MEMO_GAME_MESSAGES_STORAGE_KEY}:${username}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +161,23 @@ export default function MemoClient({ username }: { username: string }) {
     resizeTextarea(editMemoRef.current);
   }, [editContent, editingId]);
 
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(messageStorageKey);
+      if (stored) {
+        setMessageInput(stored.slice(0, MEMO_GAME_MESSAGE_MAX_LENGTH));
+      }
+    } catch {
+      // Local storage can be unavailable in private or restricted contexts.
+    }
+  }, [messageStorageKey]);
+
+  useEffect(() => {
+    if (activeGame === "message") gameMessageRef.current?.focus();
+    if (activeGame === "dice") gameDiceRef.current?.focus();
+    if (activeGame === "coin") gameCoinRef.current?.focus();
+  }, [activeGame]);
+
   const handleMemoKeyDown = (
     event: KeyboardEvent<HTMLTextAreaElement>,
   ) => {
@@ -157,23 +210,47 @@ export default function MemoClient({ username }: { username: string }) {
       ),
     [currentPage, unpinnedMemos],
   );
+  const messageOptions = useMemo(
+    () => parseMessageOptions(messageInput),
+    [messageInput],
+  );
+  const diceSpec = useMemo(
+    () => parseDiceNotation(diceInput),
+    [diceInput],
+  );
+  const messageCount = messageOptions.length;
+  const messageTooMany = messageCount > MEMO_GAME_MESSAGE_MAX_ITEMS;
+  const messageTooLong = messageOptions.some(
+    (option) => option.length > MEMO_GAME_MESSAGE_ITEM_MAX_LENGTH,
+  );
+  const canDrawMessage =
+    messageCount >= 2 && !messageTooMany && !messageTooLong;
+  const diceInvalid = diceInput.trim().length > 0 && !diceSpec;
+  const activeGameMeta = activeGame
+    ? GAME_BUTTONS.find((game) => game.key === activeGame)
+    : null;
+
+  const createMemo = async (content: string) => {
+    const data = await apiFetch<Memo>("/api/memos", {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    });
+    setMemos((previous) => sortMemos([data, ...previous]));
+    setPage(1);
+    return data;
+  };
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!newContent.trim() || creating) return;
+    if (!newContent.trim() || creating || gameSaving) return;
 
     setCreating(true);
     setError(null);
 
     try {
-      const data = await apiFetch<Memo>("/api/memos", {
-        method: "POST",
-        body: JSON.stringify({ content: newContent }),
-      });
-      setMemos((previous) => sortMemos([data, ...previous]));
+      await createMemo(newContent);
       setNewContent("");
-      setPage(1);
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -183,6 +260,75 @@ export default function MemoClient({ username }: { username: string }) {
     } finally {
       setCreating(false);
     }
+  };
+
+  const saveGameMemo = async (content: string) => {
+    setGameSaving(true);
+    setGameSaveError(null);
+    setGameRetryContent(null);
+
+    try {
+      await createMemo(content);
+    } catch (reason) {
+      setGameSaveError(
+        reason instanceof Error
+          ? reason.message
+          : "게임 결과를 주석에 저장하지 못했습니다.",
+      );
+      setGameRetryContent(content);
+    } finally {
+      setGameSaving(false);
+    }
+  };
+
+  const commitGame = (content: string) => {
+    setActiveGame(null);
+    void saveGameMemo(content);
+  };
+
+  const toggleGame = (game: GameKey) => {
+    setActiveGame((current) => (current === game ? null : game));
+  };
+
+  const closeGame = () => {
+    setActiveGame(null);
+  };
+
+  const handleMessageInputChange = (value: string) => {
+    setMessageInput(value);
+    try {
+      window.localStorage.setItem(messageStorageKey, value);
+    } catch {
+      // Local storage can be unavailable in private or restricted contexts.
+    }
+  };
+
+  const handleDrawMessage = () => {
+    if (gameSaving || creating || !canDrawMessage) return;
+
+    const message = pickRandom(messageOptions);
+    if (!message) return;
+
+    commitGame(formatMessageMemo(message));
+    handleMessageInputChange("");
+  };
+
+  const handleRollDice = () => {
+    if (gameSaving || creating || !diceSpec) return;
+
+    commitGame(formatDiceMemo(diceSpec, rollDice(diceSpec)));
+  };
+
+  const handleFlipCoin = () => {
+    if (gameSaving || creating) return;
+
+    commitGame(formatCoinMemo(flipCoin()));
+  };
+
+  const triggerActiveGame = () => {
+    if (activeGame === "message") handleDrawMessage();
+    else if (activeGame === "dice") handleRollDice();
+    else if (activeGame === "coin") handleFlipCoin();
   };
 
   const startEditing = (memo: Memo) => {
@@ -468,12 +614,200 @@ export default function MemoClient({ username }: { username: string }) {
                 <button
                   className="memo-primary"
                   type="submit"
-                  disabled={creating || !newContent.trim()}
+                  disabled={creating || gameSaving || !newContent.trim()}
                 >
                   {creating ? "추가 중..." : "추가"}
                 </button>
               </div>
             </form>
+            <div className="memo-game-bar" role="group" aria-label="미니게임">
+              {GAME_BUTTONS.map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`memo-game-button${
+                    activeGame === key ? " is-active" : ""
+                  }`}
+                  aria-expanded={activeGame === key}
+                  aria-controls={`memo-game-panel-${key}`}
+                  disabled={creating || gameSaving}
+                  onClick={() => toggleGame(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {activeGame ? (
+              <section
+                className="memo-game-panel"
+                id={`memo-game-panel-${activeGame}`}
+                aria-label={activeGameMeta?.title}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.stopPropagation();
+                    closeGame();
+                    return;
+                  }
+
+                  if (
+                    event.key === "Enter" &&
+                    (event.ctrlKey || event.metaKey)
+                  ) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    triggerActiveGame();
+                  }
+                }}
+              >
+                <div className="memo-game-panel-head">
+                  <h2 className="memo-game-title">
+                    {activeGameMeta?.title}
+                  </h2>
+                  <button
+                    type="button"
+                    className="memo-text-button"
+                    onClick={closeGame}
+                  >
+                    닫기
+                  </button>
+                </div>
+
+                {activeGame === "message" ? (
+                  <>
+                    <label
+                      className="memo-game-label"
+                      htmlFor="memo-game-messages"
+                    >
+                      메시지 목록
+                    </label>
+                    <textarea
+                      id="memo-game-messages"
+                      ref={gameMessageRef}
+                      className="memo-game-textarea"
+                      rows={3}
+                      value={messageInput}
+                      maxLength={MEMO_GAME_MESSAGE_MAX_LENGTH}
+                      placeholder="띄어쓰기, 쉼표, /, 줄바꿈으로 구분해주세요."
+                      onChange={(event) =>
+                        handleMessageInputChange(event.target.value)
+                      }
+                    />
+                    <p
+                      className={`memo-game-hint${
+                        messageTooMany || messageTooLong ? " is-error" : ""
+                      }`}
+                    >
+                      {messageCount === 0
+                        ? "메시지를 입력해주세요."
+                        : messageCount === 1
+                          ? "메시지를 2개 이상 입력해주세요."
+                          : messageTooMany
+                            ? `메시지는 최대 ${MEMO_GAME_MESSAGE_MAX_ITEMS}개까지 사용할 수 있습니다.`
+                            : messageTooLong
+                              ? `각 메시지는 ${MEMO_GAME_MESSAGE_ITEM_MAX_LENGTH}자 이하로 입력해주세요.`
+                              : `${messageCount}개 중 하나를 뽑습니다.`}
+                    </p>
+                    <button
+                      type="button"
+                      className="memo-game-action"
+                      onClick={handleDrawMessage}
+                      disabled={gameSaving || creating || !canDrawMessage}
+                    >
+                      뽑기
+                    </button>
+                  </>
+                ) : null}
+
+                {activeGame === "dice" ? (
+                  <>
+                    <label
+                      className="memo-game-label"
+                      htmlFor="memo-game-dice"
+                    >
+                      주사위 표기
+                    </label>
+                    <div className="memo-game-dice-row">
+                      <input
+                        id="memo-game-dice"
+                        ref={gameDiceRef}
+                        className="memo-game-input"
+                        type="text"
+                        value={diceInput}
+                        maxLength={12}
+                        autoComplete="off"
+                        placeholder="2d6"
+                        onChange={(event) =>
+                          setDiceInput(event.target.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === "Enter" &&
+                            !event.ctrlKey &&
+                            !event.metaKey
+                          ) {
+                            event.preventDefault();
+                            handleRollDice();
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="memo-game-action"
+                        onClick={handleRollDice}
+                        disabled={gameSaving || creating || !diceSpec}
+                      >
+                        굴리기
+                      </button>
+                    </div>
+                    <p
+                      className={`memo-game-hint${
+                        diceInvalid ? " is-error" : ""
+                      }`}
+                    >
+                      {diceInvalid
+                        ? `1~${MEMO_GAME_DICE_MAX_COUNT}개, 2~${MEMO_GAME_DICE_MAX_SIDES}면체로 입력해주세요. 예: 2d6`
+                        : `1~${MEMO_GAME_DICE_MAX_COUNT}개, 2~${MEMO_GAME_DICE_MAX_SIDES}면체. 예: 2d6`}
+                    </p>
+                  </>
+                ) : null}
+
+                {activeGame === "coin" ? (
+                  <>
+                    <p className="memo-game-hint">
+                      앞면과 뒷면 중 하나를 뽑습니다.
+                    </p>
+                    <button
+                      type="button"
+                      ref={gameCoinRef}
+                      className="memo-game-action"
+                      onClick={handleFlipCoin}
+                      disabled={gameSaving || creating}
+                    >
+                      던지기
+                    </button>
+                  </>
+                ) : null}
+
+              </section>
+            ) : null}
+            {gameSaveError ? (
+              <p className="memo-error">
+                {gameSaveError}
+                {gameRetryContent ? (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      className="memo-text-button is-accent"
+                      onClick={() => saveGameMemo(gameRetryContent)}
+                      disabled={gameSaving}
+                    >
+                      다시 저장
+                    </button>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
             {error ? <p className="memo-error">{error}</p> : null}
             {memos.length === 0 ? (
               <>
