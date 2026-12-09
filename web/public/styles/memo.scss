@@ -124,14 +124,19 @@
 }
 
 .memo-game-button {
-  padding: 0.35rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
   border: 1px solid color-mix(in srgb, var(--theme-main) 50%, transparent);
   border-radius: 999px;
   background: transparent;
   color: var(--input-text);
   font-family: inherit;
-  font-size: 0.8rem;
-  line-height: 1.2;
+  font-size: 1rem;
+  line-height: 1;
   cursor: pointer;
 
   &:hover:not(:disabled) {

@@ -40,9 +40,9 @@ const MEMO_GAME_MESSAGES_STORAGE_KEY = "memo-game-messages-v1";
 type GameKey = "message" | "dice" | "coin";
 
 const GAME_BUTTONS: { key: GameKey; label: string; title: string }[] = [
-  { key: "message", label: "🎯 메시지", title: "메시지 뽑기" },
-  { key: "dice", label: "🎲 주사위", title: "주사위" },
-  { key: "coin", label: "🪙 동전", title: "동전던지기" },
+  { key: "message", label: "🎯", title: "메시지 뽑기" },
+  { key: "dice", label: "🎲", title: "주사위" },
+  { key: "coin", label: "🪙", title: "동전던지기" },
 ];
 
 interface Memo {
@@ -621,13 +621,15 @@ export default function MemoClient({ username }: { username: string }) {
               </div>
             </form>
             <div className="memo-game-bar" role="group" aria-label="미니게임">
-              {GAME_BUTTONS.map(({ key, label }) => (
+              {GAME_BUTTONS.map(({ key, label, title }) => (
                 <button
                   key={key}
                   type="button"
                   className={`memo-game-button${
                     activeGame === key ? " is-active" : ""
                   }`}
+                  aria-label={title}
+                  title={title}
                   aria-expanded={activeGame === key}
                   aria-controls={`memo-game-panel-${key}`}
                   disabled={creating || gameSaving}
