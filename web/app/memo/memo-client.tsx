@@ -22,6 +22,7 @@ import {
   MEMO_GAME_MESSAGE_ITEM_MAX_LENGTH,
   MEMO_GAME_MESSAGE_MAX_ITEMS,
   MEMO_GAME_MESSAGE_MAX_LENGTH,
+  MEMO_GAME_TITLE_MAX_LENGTH,
   parseDiceNotation,
   parseMessageOptions,
   pickRandom,
@@ -36,6 +37,7 @@ import "@/public/styles/memo.scss";
 const MEMOS_PER_PAGE = 20;
 const MEMO_REFRESH_INTERVAL_MS = 60_000;
 const MEMO_GAME_MESSAGES_STORAGE_KEY = "memo-game-messages-v1";
+const MEMO_GAME_TITLE_STORAGE_KEY = "memo-game-title-v1";
 
 type GameKey = "message" | "dice" | "coin";
 
@@ -84,6 +86,7 @@ export default function MemoClient({ username }: { username: string }) {
   const newMemoRef = useRef<HTMLTextAreaElement>(null);
   const editMemoRef = useRef<HTMLTextAreaElement>(null);
   const gameMessageRef = useRef<HTMLTextAreaElement>(null);
+  const gameTitleRef = useRef<HTMLInputElement>(null);
   const gameDiceRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -100,8 +103,10 @@ export default function MemoClient({ username }: { username: string }) {
     null,
   );
   const [messageInput, setMessageInput] = useState("");
+  const [messageTitle, setMessageTitle] = useState("");
   const [diceInput, setDiceInput] = useState("2d6");
   const messageStorageKey = `${MEMO_GAME_MESSAGES_STORAGE_KEY}:${username}`;
+  const messageTitleStorageKey = `${MEMO_GAME_TITLE_STORAGE_KEY}:${username}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -171,13 +176,18 @@ export default function MemoClient({ username }: { username: string }) {
       if (stored) {
         setMessageInput(stored.slice(0, MEMO_GAME_MESSAGE_MAX_LENGTH));
       }
+
+      const storedTitle = window.localStorage.getItem(messageTitleStorageKey);
+      if (storedTitle) {
+        setMessageTitle(storedTitle.slice(0, MEMO_GAME_TITLE_MAX_LENGTH));
+      }
     } catch {
       // Local storage can be unavailable in private or restricted contexts.
     }
-  }, [messageStorageKey]);
+  }, [messageStorageKey, messageTitleStorageKey]);
 
   useEffect(() => {
-    if (activeGame === "message") gameMessageRef.current?.focus();
+    if (activeGame === "message") gameTitleRef.current?.focus();
     if (activeGame === "dice") gameDiceRef.current?.focus();
   }, [activeGame]);
 
@@ -306,14 +316,24 @@ export default function MemoClient({ username }: { username: string }) {
     }
   };
 
+  const handleMessageTitleChange = (value: string) => {
+    setMessageTitle(value);
+    try {
+      window.localStorage.setItem(messageTitleStorageKey, value);
+    } catch {
+      // Local storage can be unavailable in private or restricted contexts.
+    }
+  };
+
   const handleDrawMessage = () => {
     if (gameSaving || creating || !canDrawMessage) return;
 
     const message = pickRandom(messageOptions);
     if (!message) return;
 
-    commitGame(formatMessageMemo(message));
+    commitGame(formatMessageMemo(message, messageTitle));
     handleMessageInputChange("");
+    handleMessageTitleChange("");
   };
 
   const handleRollDice = () => {
@@ -691,28 +711,49 @@ export default function MemoClient({ username }: { username: string }) {
 
                 {activeGame === "message" ? (
                   <>
-                    <label
-                      className="memo-game-label"
-                      htmlFor="memo-game-messages"
-                    >
-                      메시지 목록
-                    </label>
-                    <div className="memo-game-message-row">
-                      <textarea
-                        id="memo-game-messages"
-                        ref={gameMessageRef}
-                        className="memo-game-textarea"
-                        rows={3}
-                        value={messageInput}
-                        maxLength={MEMO_GAME_MESSAGE_MAX_LENGTH}
-                        placeholder="띄어쓰기, 쉼표, /, 줄바꿈으로 구분해주세요."
-                        onChange={(event) =>
-                          handleMessageInputChange(event.target.value)
-                        }
-                      />
+                    <div className="memo-game-message-layout">
+                      <div className="memo-game-message-fields">
+                        <input
+                          id="memo-game-title"
+                          ref={gameTitleRef}
+                          className="memo-game-input"
+                          type="text"
+                          value={messageTitle}
+                          maxLength={MEMO_GAME_TITLE_MAX_LENGTH}
+                          autoComplete="off"
+                          aria-label="제목 (선택)"
+                          placeholder="제목 (선택) · 예: 오늘의 점심 메뉴"
+                          onChange={(event) =>
+                            handleMessageTitleChange(event.target.value)
+                          }
+                          onKeyDown={(event) => {
+                            if (
+                              event.key === "Enter" &&
+                              !event.ctrlKey &&
+                              !event.metaKey
+                            ) {
+                              event.preventDefault();
+                              gameMessageRef.current?.focus();
+                            }
+                          }}
+                        />
+                        <textarea
+                          id="memo-game-messages"
+                          ref={gameMessageRef}
+                          className="memo-game-textarea"
+                          rows={2}
+                          value={messageInput}
+                          maxLength={MEMO_GAME_MESSAGE_MAX_LENGTH}
+                          aria-label="메시지 목록"
+                          placeholder="메시지를 띄어쓰기, 쉼표, /, 줄바꿈으로 구분해주세요."
+                          onChange={(event) =>
+                            handleMessageInputChange(event.target.value)
+                          }
+                        />
+                      </div>
                       <button
                         type="button"
-                        className="memo-game-action"
+                        className="memo-game-action memo-game-draw-action"
                         onClick={handleDrawMessage}
                         disabled={gameSaving || creating || !canDrawMessage}
                       >

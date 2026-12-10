@@ -11,6 +11,7 @@ export type CoinSide = "앞면" | "뒷면";
 export const MEMO_GAME_MESSAGE_MAX_ITEMS = 50;
 export const MEMO_GAME_MESSAGE_MAX_LENGTH = 1000;
 export const MEMO_GAME_MESSAGE_ITEM_MAX_LENGTH = 200;
+export const MEMO_GAME_TITLE_MAX_LENGTH = 60;
 export const MEMO_GAME_DICE_MAX_COUNT = 20;
 export const MEMO_GAME_DICE_MAX_SIDES = 1000;
 
@@ -99,7 +100,12 @@ export function formatDiceNotation(spec: DiceSpec): string {
   return `${spec.count}d${spec.sides}`;
 }
 
-export function formatMessageMemo(message: string): string {
+export function formatMessageMemo(message: string, title?: string): string {
+  const trimmedTitle = title?.trim();
+  if (trimmedTitle) {
+    return `🎯 **${trimmedTitle}** → **${message}**`;
+  }
+
   return `🎯 메시지 뽑기 → **${message}**`;
 }
 
