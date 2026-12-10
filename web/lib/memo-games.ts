@@ -103,7 +103,7 @@ export function formatDiceNotation(spec: DiceSpec): string {
 export function formatMessageMemo(message: string, title?: string): string {
   const trimmedTitle = title?.trim();
   if (trimmedTitle) {
-    return `🎯 **${trimmedTitle}** → **${message}**`;
+    return `🎯 ${trimmedTitle} → **${message}**`;
   }
 
   return `🎯 메시지 뽑기 → **${message}**`;
