@@ -688,18 +688,28 @@ export default function MemoClient({ username }: { username: string }) {
                     >
                       메시지 목록
                     </label>
-                    <textarea
-                      id="memo-game-messages"
-                      ref={gameMessageRef}
-                      className="memo-game-textarea"
-                      rows={3}
-                      value={messageInput}
-                      maxLength={MEMO_GAME_MESSAGE_MAX_LENGTH}
-                      placeholder="띄어쓰기, 쉼표, /, 줄바꿈으로 구분해주세요."
-                      onChange={(event) =>
-                        handleMessageInputChange(event.target.value)
-                      }
-                    />
+                    <div className="memo-game-message-row">
+                      <textarea
+                        id="memo-game-messages"
+                        ref={gameMessageRef}
+                        className="memo-game-textarea"
+                        rows={3}
+                        value={messageInput}
+                        maxLength={MEMO_GAME_MESSAGE_MAX_LENGTH}
+                        placeholder="띄어쓰기, 쉼표, /, 줄바꿈으로 구분해주세요."
+                        onChange={(event) =>
+                          handleMessageInputChange(event.target.value)
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="memo-game-action"
+                        onClick={handleDrawMessage}
+                        disabled={gameSaving || creating || !canDrawMessage}
+                      >
+                        뽑기
+                      </button>
+                    </div>
                     <p
                       className={`memo-game-hint${
                         messageTooMany || messageTooLong ? " is-error" : ""
@@ -715,14 +725,6 @@ export default function MemoClient({ username }: { username: string }) {
                               ? `각 메시지는 ${MEMO_GAME_MESSAGE_ITEM_MAX_LENGTH}자 이하로 입력해주세요.`
                               : `${messageCount}개 중 하나를 뽑습니다.`}
                     </p>
-                    <button
-                      type="button"
-                      className="memo-game-action"
-                      onClick={handleDrawMessage}
-                      disabled={gameSaving || creating || !canDrawMessage}
-                    >
-                      뽑기
-                    </button>
                   </>
                 ) : null}
 
