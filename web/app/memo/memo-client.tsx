@@ -39,10 +39,15 @@ const MEMO_GAME_MESSAGES_STORAGE_KEY = "memo-game-messages-v1";
 
 type GameKey = "message" | "dice" | "coin";
 
-const GAME_BUTTONS: { key: GameKey; label: string; title: string }[] = [
+const GAME_BUTTONS: {
+  key: GameKey;
+  label: string;
+  title: string;
+  instant?: boolean;
+}[] = [
   { key: "message", label: "🎯", title: "메시지 뽑기" },
   { key: "dice", label: "🎲", title: "주사위" },
-  { key: "coin", label: "🪙", title: "동전던지기" },
+  { key: "coin", label: "🪙", title: "동전던지기", instant: true },
 ];
 
 interface Memo {
@@ -80,7 +85,6 @@ export default function MemoClient({ username }: { username: string }) {
   const editMemoRef = useRef<HTMLTextAreaElement>(null);
   const gameMessageRef = useRef<HTMLTextAreaElement>(null);
   const gameDiceRef = useRef<HTMLInputElement>(null);
-  const gameCoinRef = useRef<HTMLButtonElement>(null);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [savingId, setSavingId] = useState<number | null>(null);
@@ -175,7 +179,6 @@ export default function MemoClient({ username }: { username: string }) {
   useEffect(() => {
     if (activeGame === "message") gameMessageRef.current?.focus();
     if (activeGame === "dice") gameDiceRef.current?.focus();
-    if (activeGame === "coin") gameCoinRef.current?.focus();
   }, [activeGame]);
 
   const handleMemoKeyDown = (
@@ -328,7 +331,6 @@ export default function MemoClient({ username }: { username: string }) {
   const triggerActiveGame = () => {
     if (activeGame === "message") handleDrawMessage();
     else if (activeGame === "dice") handleRollDice();
-    else if (activeGame === "coin") handleFlipCoin();
   };
 
   const startEditing = (memo: Memo) => {
@@ -624,7 +626,7 @@ export default function MemoClient({ username }: { username: string }) {
                     role="group"
                     aria-label="미니게임"
                   >
-                    {GAME_BUTTONS.map(({ key, label, title }) => (
+                    {GAME_BUTTONS.map(({ key, label, title, instant }) => (
                       <button
                         key={key}
                         type="button"
@@ -633,10 +635,17 @@ export default function MemoClient({ username }: { username: string }) {
                         }`}
                         aria-label={title}
                         title={title}
-                        aria-expanded={activeGame === key}
-                        aria-controls={`memo-game-panel-${key}`}
+                        aria-expanded={
+                          instant ? undefined : activeGame === key
+                        }
+                        aria-controls={
+                          instant ? undefined : `memo-game-panel-${key}`
+                        }
                         disabled={creating || gameSaving}
-                        onClick={() => toggleGame(key)}
+                        onClick={() => {
+                          if (instant) handleFlipCoin();
+                          else toggleGame(key);
+                        }}
                       >
                         {label}
                       </button>
@@ -778,23 +787,6 @@ export default function MemoClient({ username }: { username: string }) {
                         ? `1~${MEMO_GAME_DICE_MAX_COUNT}개, 2~${MEMO_GAME_DICE_MAX_SIDES}면체로 입력해주세요. 예: 2d6`
                         : `1~${MEMO_GAME_DICE_MAX_COUNT}개, 2~${MEMO_GAME_DICE_MAX_SIDES}면체. 예: 2d6`}
                     </p>
-                  </>
-                ) : null}
-
-                {activeGame === "coin" ? (
-                  <>
-                    <p className="memo-game-hint">
-                      앞면과 뒷면 중 하나를 뽑습니다.
-                    </p>
-                    <button
-                      type="button"
-                      ref={gameCoinRef}
-                      className="memo-game-action"
-                      onClick={handleFlipCoin}
-                      disabled={gameSaving || creating}
-                    >
-                      던지기
-                    </button>
                   </>
                 ) : null}
 
