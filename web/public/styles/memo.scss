@@ -213,6 +213,7 @@
 
 .memo-game-textarea,
 .memo-game-input {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   padding: 0.6rem 0.75rem;
