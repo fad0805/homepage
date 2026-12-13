@@ -489,6 +489,13 @@ export function BookmarkJournalPanel() {
     setCalendarOpen(false);
   };
 
+  const goToToday = () => {
+    const today = todayDateInputValue();
+    setAnchorDate(today);
+    closeSelectors();
+    goToDate(level === "week" ? weekThursday(today) : today);
+  };
+
   const selectCalendarDate = (value: string) => {
     setAnchorDate(value);
     setCalendarOpen(false);
@@ -719,10 +726,8 @@ export function BookmarkJournalPanel() {
         <button
           type="button"
           className="bookmark-text-button"
-          title="기준일 선택"
-          aria-haspopup="dialog"
-          aria-expanded={calendarOpen}
-          onClick={openDateSelector}
+          title="오늘로 이동"
+          onClick={goToToday}
         >
           오늘
         </button>
