@@ -19,13 +19,14 @@ from crud.planner import (
     get_sources,
     get_tasks,
     reorder_colors,
+    replace_sources,
     restore_task,
     save_color,
     search_planner,
     trash_task,
     update_color,
+    update_source,
     update_task,
-    upsert_source,
 )
 from db.session import get_db
 from routers.utils import require_auth
@@ -42,6 +43,7 @@ from schemas.planner import (
     PlannerExternalEventsResponse,
     PlannerExternalSourceUpdate,
     PlannerExternalSourcesResponse,
+    PlannerExternalSourcesUpdate,
     PlannerSearchResponse,
     PlannerTaskCreate,
     PlannerTaskRead,
@@ -279,29 +281,44 @@ def read_calendar_sources(
     "/sources/{provider}",
     response_model=PlannerExternalSourcesResponse,
 )
-def put_calendar_source(
+def put_calendar_sources(
     provider: str,
+    payload: PlannerExternalSourcesUpdate,
+    response: Response,
+    db: Session = Depends(get_db),
+    user=Depends(require_auth),
+):
+    _no_store(response)
+    return replace_sources(db, provider, payload.feed_urls, user.id)
+
+
+@router.patch(
+    "/sources/{source_id}",
+    response_model=PlannerExternalSourcesResponse,
+)
+def patch_calendar_source(
+    source_id: int,
     payload: PlannerExternalSourceUpdate,
     response: Response,
     db: Session = Depends(get_db),
     user=Depends(require_auth),
 ):
     _no_store(response)
-    return upsert_source(db, provider, payload, user.id)
+    return update_source(db, source_id, payload, user.id)
 
 
 @router.delete(
-    "/sources/{provider}",
+    "/sources/{source_id}",
     response_model=PlannerExternalSourcesResponse,
 )
 def remove_calendar_source(
-    provider: str,
+    source_id: int,
     response: Response,
     db: Session = Depends(get_db),
     user=Depends(require_auth),
 ):
     _no_store(response)
-    return delete_source(db, provider, user.id)
+    return delete_source(db, source_id, user.id)
 
 
 @router.get(
@@ -327,3 +344,4 @@ def read_external_events(
             detail="한 번에 조회할 수 있는 기간을 넘었습니다.",
         )
     return get_external_events(db, user.id, start, end)
+

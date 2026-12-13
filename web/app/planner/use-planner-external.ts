@@ -22,8 +22,8 @@ interface UsePlannerExternalOptions {
 }
 
 export interface ExternalSourcePatch {
-  feed_url?: string;
   enabled?: boolean;
+  color?: string;
 }
 
 export function usePlannerExternal({
@@ -33,8 +33,7 @@ export function usePlannerExternal({
   const [events, setEvents] = useState<PlannerExternalEvent[]>([]);
   const [sources, setSources] = useState<PlannerExternalSource[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [savingProvider, setSavingProvider] =
-    useState<ExternalCalendarProvider | null>(null);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
   const requestRef = useRef(0);
 
   const loadEvents = useCallback(
@@ -78,17 +77,46 @@ export function usePlannerExternal({
     }
   }, [onError]);
 
-  const saveSource = useCallback(
-    async (
-      provider: ExternalCalendarProvider,
-      patch: ExternalSourcePatch,
-    ) => {
-      setSavingProvider(provider);
+
+  const replaceSources = useCallback(
+    async (provider: ExternalCalendarProvider, feedUrls: string[]) => {
+      const key = `provider:${provider}`;
+      setSavingKey(key);
       try {
         const data = await apiFetch<PlannerExternalSourcesResponse>(
           `/api/planner/sources/${provider}`,
           {
             method: "PUT",
+            body: JSON.stringify({ feed_urls: feedUrls }),
+          },
+        );
+        setSources(data.sources);
+        await loadEvents(viewMonth);
+        onError(null);
+        return true;
+      } catch (reason) {
+        onError(
+          reason instanceof Error
+            ? reason.message
+            : "캘린더 주소를 저장하지 못했습니다.",
+        );
+        return false;
+      } finally {
+        setSavingKey(null);
+      }
+    },
+    [loadEvents, onError, viewMonth],
+  );
+
+  const updateSource = useCallback(
+    async (id: number, patch: ExternalSourcePatch) => {
+      const key = `id:${id}`;
+      setSavingKey(key);
+      try {
+        const data = await apiFetch<PlannerExternalSourcesResponse>(
+          `/api/planner/sources/${id}`,
+          {
+            method: "PATCH",
             body: JSON.stringify(patch),
           },
         );
@@ -102,31 +130,7 @@ export function usePlannerExternal({
             : "외부 캘린더 설정을 저장하지 못했습니다.",
         );
       } finally {
-        setSavingProvider(null);
-      }
-    },
-    [loadEvents, onError, viewMonth],
-  );
-
-  const removeSource = useCallback(
-    async (provider: ExternalCalendarProvider) => {
-      setSavingProvider(provider);
-      try {
-        const data = await apiFetch<PlannerExternalSourcesResponse>(
-          `/api/planner/sources/${provider}`,
-          { method: "DELETE" },
-        );
-        setSources(data.sources);
-        await loadEvents(viewMonth);
-        onError(null);
-      } catch (reason) {
-        onError(
-          reason instanceof Error
-            ? reason.message
-            : "외부 캘린더를 삭제하지 못했습니다.",
-        );
-      } finally {
-        setSavingProvider(null);
+        setSavingKey(null);
       }
     },
     [loadEvents, onError, viewMonth],
@@ -140,14 +144,15 @@ export function usePlannerExternal({
     void loadSources();
   }, [loadSources]);
 
+
   return {
     externalEvents: events,
     externalSources: sources,
     externalSettingsOpen: settingsOpen,
     setExternalSettingsOpen: setSettingsOpen,
-    externalSavingProvider: savingProvider,
+    externalSavingKey: savingKey,
     loadExternalEvents: loadEvents,
-    saveExternalSource: saveSource,
-    removeExternalSource: removeSource,
+    replaceExternalSources: replaceSources,
+    updateExternalSource: updateSource,
   };
 }

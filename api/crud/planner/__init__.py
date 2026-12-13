@@ -28,7 +28,8 @@ from .external import (
     delete_source,
     get_external_events,
     get_sources,
-    upsert_source,
+    replace_sources,
+    update_source,
 )
 
 from .search import (
@@ -58,7 +59,8 @@ __all__ = [
     "search_planner",
     "get_event_preview",
     "get_sources",
-    "upsert_source",
+    "replace_sources",
+    "update_source",
     "delete_source",
     "get_external_events",
     "maintain_tasks",

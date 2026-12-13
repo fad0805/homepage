@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { formatDateTime } from "@/lib/datetime";
 
@@ -11,36 +11,82 @@ import type {
 
 interface PlannerExternalSourcesProps {
   sources: PlannerExternalSource[];
-  savingProvider: ExternalCalendarProvider | null;
+  savingKey: string | null;
   onClose: () => void;
   onSave: (
     provider: ExternalCalendarProvider,
-    patch: { feed_url?: string; enabled?: boolean },
-  ) => void;
-  onRemove: (provider: ExternalCalendarProvider) => void;
+    feedUrls: string[],
+  ) => Promise<boolean>;
+  onToggleHoliday: (enabled: boolean) => void;
 }
 
 const HELP_TEXT: Record<string, string> = {
   google:
-    "구글 캘린더 → 설정 → 내 캘린더 → 캘린더 통합 → 'iCal 형식의 비공개 주소'를 복사하세요.",
+    "구글 캘린더 → 설정 → 내 캘린더 → 캘린더 통합 → 'iCal 형식의 비공개 주소'를 캘린더마다 한 줄씩 붙여넣으세요.",
   ticktick:
-    "TickTick → 설정 → 연동 및 가져오기 → Others → Subscribe to TickTick → URL을 켜고 리스트를 고른 뒤 복사하세요.",
+    "TickTick → 설정 → 연동 및 가져오기 → Others → Subscribe to TickTick → URL을 켜고 리스트를 고른 뒤, 리스트마다 한 줄씩 붙여넣으세요.",
 };
 
 const FEED_PROVIDERS: ExternalCalendarProvider[] = ["google", "ticktick"];
 
+const PROVIDER_LABELS: Record<string, string> = {
+  google: "구글 캘린더",
+  ticktick: "TickTick",
+  holiday: "대한민국 공휴일",
+};
+
+function urlsOf(
+  sources: PlannerExternalSource[],
+  provider: ExternalCalendarProvider,
+) {
+  return sources
+    .filter((source) => source.provider === provider)
+    .map((source) => source.feed_url ?? "")
+    .filter((url) => url.length > 0);
+}
+
 export function PlannerExternalSources({
   sources,
-  savingProvider,
+  savingKey,
   onClose,
   onSave,
-  onRemove,
+  onToggleHoliday,
 }: PlannerExternalSourcesProps) {
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, string[]>>({});
 
-  const byProvider = new Map(
-    sources.map((source) => [source.provider, source]),
+  useEffect(() => {
+    setDrafts({
+      google: urlsOf(sources, "google"),
+      ticktick: urlsOf(sources, "ticktick"),
+    });
+  }, [sources]);
+
+  const holiday = sources.find(
+    (source) => source.provider === "holiday",
   );
+
+  const statusFor = (provider: ExternalCalendarProvider) => {
+    const owned = sources.filter(
+      (source) => source.provider === provider,
+    );
+    if (owned.length === 0) return null;
+    const error = owned.find((source) => source.last_error);
+    if (error) {
+      return (
+        <span className="is-error">
+          {error.name}: {error.last_error}
+        </span>
+      );
+    }
+    const synced = owned
+      .map((source) => source.last_synced_at)
+      .filter((value): value is string => Boolean(value))
+      .sort()
+      .at(-1);
+    return synced
+      ? `마지막 동기화 ${formatDateTime(synced)}`
+      : "아직 동기화하지 않았습니다.";
+  };
 
   return (
     <div
@@ -71,9 +117,12 @@ export function PlannerExternalSources({
         </p>
 
         {FEED_PROVIDERS.map((provider) => {
-          const source = byProvider.get(provider);
-          const saving = savingProvider === provider;
-          const draft = drafts[provider] ?? "";
+          const rows = drafts[provider] ?? [];
+          const saved = urlsOf(sources, provider);
+          const saving = savingKey === `provider:${provider}`;
+          const dirty =
+            rows.filter((url) => url.trim().length > 0).join("\n").trim() !==
+            saved.join("\n").trim();
           return (
             <section className="planner-external-card" key={provider}>
               <div className="planner-external-head">
@@ -81,110 +130,124 @@ export function PlannerExternalSources({
                   className="planner-external-dot"
                   style={{
                     backgroundColor:
-                      source?.color ?? "var(--theme-main)",
+                      sources.find(
+                        (source) => source.provider === provider,
+                      )?.color ?? "var(--theme-main)",
                   }}
                 />
-                <strong>{source?.name ?? provider}</strong>
-                <label className="planner-external-toggle">
-                  <input
-                    type="checkbox"
-                    checked={source?.enabled ?? false}
-                    disabled={saving || !source?.feed_url_set}
-                    onChange={(event) =>
-                      onSave(provider, {
-                        enabled: event.target.checked,
-                      })
-                    }
-                  />
-                  <span>{source?.enabled ? "켜짐" : "꺼짐"}</span>
-                </label>
+                <strong>{PROVIDER_LABELS[provider]}</strong>
+                <span className="planner-external-count">
+                  {saved.length}
+                </span>
               </div>
               <p className="planner-external-help">
                 {HELP_TEXT[provider]}
               </p>
-              <div className="planner-external-input-row">
-                <input
-                  type="url"
-                  inputMode="url"
-                  value={draft}
-                  placeholder={
-                    source?.feed_url_preview
-                      ? `저장됨 ${source.feed_url_preview} · 새 주소로 교체`
-                      : "https://…/basic.ics"
-                  }
-                  onChange={(event) =>
-                    setDrafts((previous) => ({
-                      ...previous,
-                      [provider]: event.target.value,
-                    }))
-                  }
-                />
+
+              <div className="planner-external-urls">
+                {rows.length === 0 ? (
+                  <p className="planner-external-empty">
+                    아직 추가한 주소가 없습니다.
+                  </p>
+                ) : null}
+                {rows.map((url, index) => (
+                  <div
+                    className="planner-external-url-row"
+                    key={`${provider}-${index}`}
+                  >
+                    <input
+                      type="url"
+                      inputMode="url"
+                      value={url}
+                      placeholder="https://…/basic.ics"
+                      aria-label={`${PROVIDER_LABELS[provider]} 주소 ${index + 1}`}
+                      onChange={(event) =>
+                        setDrafts((previous) => {
+                          const next = [...(previous[provider] ?? [])];
+                          next[index] = event.target.value;
+                          return { ...previous, [provider]: next };
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="planner-external-remove"
+                      aria-label="이 주소 삭제"
+                      onClick={() =>
+                        setDrafts((previous) => ({
+                          ...previous,
+                          [provider]: (previous[provider] ?? []).filter(
+                            (_, rowIndex) => rowIndex !== index,
+                          ),
+                        }))
+                      }
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="planner-external-actions">
                 <button
                   type="button"
                   className="planner-text-button"
-                  disabled={saving || draft.trim().length === 0}
-                  onClick={() => {
-                    onSave(provider, { feed_url: draft.trim() });
+                  onClick={() =>
                     setDrafts((previous) => ({
                       ...previous,
-                      [provider]: "",
-                    }));
-                  }}
+                      [provider]: [...(previous[provider] ?? []), ""],
+                    }))
+                  }
+                >
+                  + 주소 추가
+                </button>
+                <button
+                  type="button"
+                  className="planner-text-button is-accent"
+                  disabled={saving || !dirty}
+                  onClick={() =>
+                    void onSave(
+                      provider,
+                      (drafts[provider] ?? []).filter(
+                        (url) => url.trim().length > 0,
+                      ),
+                    )
+                  }
                 >
                   {saving ? "저장 중…" : "저장"}
                 </button>
-                {source?.feed_url_set ? (
-                  <button
-                    type="button"
-                    className="planner-text-button is-danger"
-                    disabled={saving}
-                    onClick={() => onRemove(provider)}
-                  >
-                    삭제
-                  </button>
-                ) : null}
               </div>
-              <p className="planner-external-status">
-                {source?.last_error ? (
-                  <span className="is-error">{source.last_error}</span>
-                ) : source?.last_synced_at ? (
-                  `마지막 동기화 ${formatDateTime(source.last_synced_at)}`
-                ) : (
-                  "아직 동기화하지 않았습니다."
-                )}
-              </p>
+
+              {statusFor(provider) ? (
+                <p className="planner-external-status">
+                  {statusFor(provider)}
+                </p>
+              ) : null}
             </section>
           );
         })}
 
-        {byProvider.get("holiday") ? (
+        {holiday ? (
           <section className="planner-external-card">
             <div className="planner-external-head">
               <span
                 className="planner-external-dot"
                 style={{
                   backgroundColor:
-                    byProvider.get("holiday")?.color ??
-                    "var(--theme-main)",
+                    holiday.color ?? "var(--theme-main)",
                 }}
               />
-              <strong>
-                {byProvider.get("holiday")?.name ?? "대한민국 공휴일"}
-              </strong>
+              <strong>{holiday.name}</strong>
               <label className="planner-external-toggle">
                 <input
                   type="checkbox"
-                  checked={byProvider.get("holiday")?.enabled ?? false}
-                  disabled={savingProvider === "holiday"}
+                  checked={holiday.enabled}
+                  disabled={savingKey === `id:${holiday.id}`}
                   onChange={(event) =>
-                    onSave("holiday", {
-                      enabled: event.target.checked,
-                    })
+                    onToggleHoliday(event.target.checked)
                   }
                 />
-                <span>
-                  {byProvider.get("holiday")?.enabled ? "켜짐" : "꺼짐"}
-                </span>
+                <span>{holiday.enabled ? "켜짐" : "꺼짐"}</span>
               </label>
             </div>
             <p className="planner-external-help">
@@ -193,14 +256,10 @@ export function PlannerExternalSources({
               있습니다.
             </p>
             <p className="planner-external-status">
-              {byProvider.get("holiday")?.last_error ? (
-                <span className="is-error">
-                  {byProvider.get("holiday")?.last_error}
-                </span>
-              ) : byProvider.get("holiday")?.last_synced_at ? (
-                `마지막 동기화 ${formatDateTime(
-                  byProvider.get("holiday")?.last_synced_at ?? null,
-                )}`
+              {holiday.last_error ? (
+                <span className="is-error">{holiday.last_error}</span>
+              ) : holiday.last_synced_at ? (
+                `마지막 동기화 ${formatDateTime(holiday.last_synced_at)}`
               ) : (
                 "아직 동기화하지 않았습니다."
               )}

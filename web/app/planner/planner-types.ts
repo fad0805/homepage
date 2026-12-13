@@ -81,15 +81,14 @@ export interface PlannerColorsResponse {
 export type ExternalCalendarProvider = "google" | "ticktick" | "holiday";
 
 export interface PlannerExternalSource {
+  id: number;
   provider: ExternalCalendarProvider;
   name: string;
   color: string | null;
   enabled: boolean;
-  feed_url_set: boolean;
-  feed_url_preview: string | null;
+  feed_url: string | null;
   last_synced_at: string | null;
   last_error: string | null;
-  needs_feed_url: boolean;
 }
 
 export interface PlannerExternalSourcesResponse {

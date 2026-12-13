@@ -257,56 +257,109 @@ class FeedUrlTests(unittest.TestCase):
 
 
 class SourceCrudTests(ExternalCalendarDatabaseTestCase, unittest.TestCase):
-    def test_enabling_without_url_is_rejected(self) -> None:
+    def test_replace_creates_one_source_per_line(self) -> None:
+        result = external_crud.replace_sources(
+            self.db,
+            "google",
+            [
+                "https://example.com/one.ics",
+                "",
+                "  https://example.com/two.ics  ",
+                "https://example.com/one.ics",
+            ],
+            1,
+        )
+        google = [item for item in result["sources"] if item["provider"] == "google"]
+        self.assertEqual(len(google), 2)
+        self.assertEqual(
+            [item["feed_url"] for item in google],
+            ["https://example.com/one.ics", "https://example.com/two.ics"],
+        )
+        self.assertTrue(all(item["enabled"] for item in google))
+
+    def test_replace_removes_omitted_urls(self) -> None:
+        first = external_crud.replace_sources(
+            self.db,
+            "google",
+            ["https://example.com/a.ics", "https://example.com/b.ics"],
+            1,
+        )
+        kept_id = first["sources"][0]["id"]
+        result = external_crud.replace_sources(
+            self.db,
+            "google",
+            ["https://example.com/a.ics"],
+            1,
+        )
+        google = [item for item in result["sources"] if item["provider"] == "google"]
+        self.assertEqual(len(google), 1)
+        self.assertEqual(google[0]["id"], kept_id)
+
+    def test_unchanged_url_keeps_its_cache(self) -> None:
+        source = self.make_source(
+            feed_url="https://example.com/a.ics",
+            cache_text="cached",
+            fetched_at=datetime(2026, 1, 1),
+        )
+        external_crud.replace_sources(
+            self.db,
+            "google",
+            ["https://example.com/a.ics"],
+            1,
+        )
+        self.db.refresh(source)
+        self.assertEqual(source.cache_text, "cached")
+        self.assertIsNotNone(source.fetched_at)
+
+    def test_replace_rejects_a_bad_url(self) -> None:
         with self.assertRaises(HTTPException) as raised:
-            external_crud.upsert_source(
+            external_crud.replace_sources(
                 self.db,
                 "google",
-                PlannerExternalSourceUpdate(enabled=True),
+                ["ftp://example.com/a.ics"],
+                1,
+            )
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(self.db.query(CalendarSource).count(), 0)
+
+    def test_replace_rejects_the_holiday_provider(self) -> None:
+        with self.assertRaises(HTTPException) as raised:
+            external_crud.replace_sources(
+                self.db,
+                "holiday",
+                ["https://example.com/a.ics"],
                 1,
             )
         self.assertEqual(raised.exception.status_code, 400)
 
-    def test_saving_a_feed_masks_the_url(self) -> None:
-        result = external_crud.upsert_source(
+    def test_toggle_and_color(self) -> None:
+        source = self.make_source()
+        external_crud.update_source(
             self.db,
-            "ticktick",
-            PlannerExternalSourceUpdate(feed_url="https://example.com/secret.ics"),
-            1,
-        )
-        source = result["sources"][0]
-        self.assertTrue(source["feed_url_set"])
-        self.assertEqual(source["feed_url_preview"], "…cret.ics")
-        self.assertNotIn("example.com", source["feed_url_preview"])
-
-    def test_changing_the_url_resets_the_cache(self) -> None:
-        source = self.make_source(cache_text="cached", fetched_at=datetime(2026, 1, 1))
-        external_crud.upsert_source(
-            self.db,
-            "google",
-            PlannerExternalSourceUpdate(feed_url="https://example.com/next.ics"),
+            source.id,
+            PlannerExternalSourceUpdate(enabled=False, color="#102030"),
             1,
         )
         self.db.refresh(source)
-        self.assertIsNone(source.cache_text)
-        self.assertIsNone(source.fetched_at)
+        self.assertFalse(source.enabled)
+        self.assertEqual(source.color, "#102030")
 
     def test_holiday_source_cannot_be_deleted(self) -> None:
-        self.make_source(provider="holiday", feed_url=None)
+        source = self.make_source(provider="holiday", feed_url=None)
         with self.assertRaises(HTTPException) as raised:
-            external_crud.delete_source(self.db, "holiday", 1)
+            external_crud.delete_source(self.db, source.id, 1)
         self.assertEqual(raised.exception.status_code, 400)
 
-    def test_holiday_source_requires_a_service_key(self) -> None:
-        with patch.object(external_crud, "KASI_SERVICE_KEY", None):
-            with self.assertRaises(HTTPException) as raised:
-                external_crud.upsert_source(
-                    self.db,
-                    "holiday",
-                    PlannerExternalSourceUpdate(enabled=False),
-                    1,
-                )
-        self.assertEqual(raised.exception.status_code, 400)
+    def test_other_owner_cannot_touch_a_source(self) -> None:
+        source = self.make_source(user_id=2)
+        with self.assertRaises(HTTPException) as raised:
+            external_crud.delete_source(self.db, source.id, 1)
+        self.assertEqual(raised.exception.status_code, 404)
+
+    def test_delete_removes_the_source(self) -> None:
+        source = self.make_source()
+        result = external_crud.delete_source(self.db, source.id, 1)
+        self.assertEqual(result["sources"], [])
 
 
 class CollectEventsTests(ExternalCalendarDatabaseTestCase, unittest.TestCase):

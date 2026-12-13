@@ -174,9 +174,9 @@ export default function PlannerClient({ username }: { username: string }) {
     externalSources,
     externalSettingsOpen,
     setExternalSettingsOpen,
-    externalSavingProvider,
-    saveExternalSource,
-    removeExternalSource,
+    externalSavingKey,
+    replaceExternalSources,
+    updateExternalSource,
   } = usePlannerExternal({
     viewMonth,
     onError: setError,
@@ -1509,12 +1509,17 @@ export default function PlannerClient({ username }: { username: string }) {
       {externalSettingsOpen ? (
         <PlannerExternalSources
           sources={externalSources}
-          savingProvider={externalSavingProvider}
+          savingKey={externalSavingKey}
           onClose={() => setExternalSettingsOpen(false)}
-          onSave={(provider, patch) =>
-            void saveExternalSource(provider, patch)
-          }
-          onRemove={(provider) => void removeExternalSource(provider)}
+          onSave={replaceExternalSources}
+          onToggleHoliday={(enabled) => {
+            const holiday = externalSources.find(
+              (source) => source.provider === "holiday",
+            );
+            if (holiday) {
+              void updateExternalSource(holiday.id, { enabled });
+            }
+          }}
         />
       ) : null}
       {calendarModalOpen ? (

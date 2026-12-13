@@ -317,16 +317,33 @@ def _refresh_ics_source(db: Session, source: CalendarSource) -> None:
             source.last_modified,
         )
         if body is not None:
-            source.cache_text = body.decode("utf-8", errors="replace")
+            text = body.decode("utf-8", errors="replace")
+            source.cache_text = text
             source.etag = (headers.get("etag") or "")[:255] or None
             source.last_modified = (
                 (headers.get("last-modified") or "")[:255] or None
             )
+            display_name = calendar_display_name(text)
+            if display_name:
+                source.name = display_name
         source.last_error = None
     except Exception as exc:  # noqa: BLE001 - stored for the owner to see
         source.last_error = _error_text(exc)
     source.fetched_at = _utc_naive_now()
     db.commit()
+
+
+def calendar_display_name(text: str) -> str | None:
+    """Read ``X-WR-CALNAME`` so feeds show the calendar's real name."""
+    try:
+        calendar = icalendar.Calendar.from_ical(text)
+    except Exception:  # noqa: BLE001 - a broken name must not fail the sync
+        return None
+    value = calendar.get("X-WR-CALNAME")
+    if value is None:
+        return None
+    name = str(value).strip()
+    return name[:80] or None
 
 
 def _refresh_holiday_source(db: Session, source: CalendarSource) -> None:

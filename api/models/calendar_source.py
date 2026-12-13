@@ -7,7 +7,6 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import relationship
@@ -59,10 +58,10 @@ class CalendarSource(Base):
     user = relationship("User")
 
     __table_args__ = (
-        UniqueConstraint(
+        Index(
+            "ix_calendar_sources_user_provider",
             "user_id",
             "provider",
-            name="uq_calendar_sources_user_provider",
         ),
         Index(
             "ix_calendar_sources_user_enabled",

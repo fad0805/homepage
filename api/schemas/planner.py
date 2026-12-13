@@ -118,8 +118,13 @@ class PlannerSearchResponse(BaseModel):
     events: list[PlannerEventRead] = Field(default_factory=list)
 
 
+class PlannerExternalSourcesUpdate(BaseModel):
+    """One feed URL per line; the list replaces the provider's feeds."""
+
+    feed_urls: list[str] = Field(default_factory=list, max_length=20)
+
+
 class PlannerExternalSourceUpdate(BaseModel):
-    feed_url: str | None = Field(default=None, max_length=2000)
     enabled: bool | None = None
     color: str | None = Field(
         default=None,
@@ -128,15 +133,14 @@ class PlannerExternalSourceUpdate(BaseModel):
 
 
 class PlannerExternalSourceRead(BaseModel):
+    id: int
     provider: str
     name: str
     color: str | None = None
     enabled: bool
-    feed_url_set: bool = False
-    feed_url_preview: str | None = None
+    feed_url: str | None = None
     last_synced_at: datetime | None = None
     last_error: str | None = None
-    needs_feed_url: bool = False
 
 
 class PlannerExternalSourcesResponse(BaseModel):
