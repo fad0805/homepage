@@ -7,11 +7,13 @@ without a database. The caller supplies already-normalized entries.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 PRODID = "-//Missing Island//Planner//KO"
 CALENDAR_NAME = "부록"
 REFRESH_INTERVAL = "PT15M"
 LINE_LIMIT = 75
+KST = ZoneInfo("Asia/Seoul")
 
 
 def escape_text(value: str) -> str:
@@ -100,7 +102,11 @@ def build_calendar(entries: list[dict], now: datetime | None = None) -> str:
     return "\r\n".join(fold_line(line) for line in lines) + "\r\n"
 
 
-def task_entry(task, host: str) -> dict | None:
+def task_entry(
+    task,
+    host: str,
+    today: date | None = None,
+) -> dict | None:
     """Convert a PlannerTask row into an entry, or skip it."""
     if task.status != "active" or task.schedule_type not in ("single", "range"):
         return None
@@ -109,8 +115,12 @@ def task_entry(task, host: str) -> dict | None:
     if task.schedule_type == "single":
         # A single task has a display start and a deadline window. Export it
         # as a one-day event on the start date so subscribing calendars show
-        # it once, on the day the task was planned for.
+        # it once, on the day the task was planned for. A task whose start
+        # date has already passed moves to today so it stays visible.
         day = task.start_date or task.end_date
+        current = today or datetime.now(KST).date()
+        if day < current:
+            day = current
         start = day
         end = day
     else:

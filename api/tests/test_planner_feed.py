@@ -115,7 +115,11 @@ class EntryTests(unittest.TestCase):
         return PlannerTask(**values)
 
     def test_active_task_becomes_an_entry(self) -> None:
-        entry = task_entry(self.make_task(), "example.com")
+        entry = task_entry(
+            self.make_task(),
+            "example.com",
+            today=date(2026, 12, 14),
+        )
         self.assertIsNotNone(entry)
         assert entry is not None
         self.assertEqual(entry["uid"], "planner-task-7@example.com")
@@ -130,10 +134,39 @@ class EntryTests(unittest.TestCase):
                 end_date=date(2026, 12, 16),
             ),
             "example.com",
+            today=date(2026, 12, 10),
         )
         assert entry is not None
         self.assertEqual(entry["start"], date(2026, 12, 10))
         self.assertEqual(entry["end"], date(2026, 12, 10))
+
+    def test_single_task_in_the_past_moves_to_today(self) -> None:
+        entry = task_entry(
+            self.make_task(
+                schedule_type="single",
+                start_date=date(2026, 12, 10),
+                end_date=date(2026, 12, 16),
+            ),
+            "example.com",
+            today=date(2026, 12, 13),
+        )
+        assert entry is not None
+        self.assertEqual(entry["start"], date(2026, 12, 13))
+        self.assertEqual(entry["end"], date(2026, 12, 13))
+
+    def test_single_task_today_or_later_keeps_its_start_date(self) -> None:
+        entry = task_entry(
+            self.make_task(
+                schedule_type="single",
+                start_date=date(2026, 12, 14),
+                end_date=date(2026, 12, 16),
+            ),
+            "example.com",
+            today=date(2026, 12, 13),
+        )
+        assert entry is not None
+        self.assertEqual(entry["start"], date(2026, 12, 14))
+        self.assertEqual(entry["end"], date(2026, 12, 14))
 
     def test_range_task_keeps_its_period(self) -> None:
         entry = task_entry(
