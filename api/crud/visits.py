@@ -255,7 +255,7 @@ def get_visit_stats(db: Session) -> dict:
             for source, entry in sorted(
                 daily_source_map.get(day, {}).items(),
                 key=lambda item: (-item[1]["visits"], item[0]),
-            )[:5]
+            )[:20]
         ]
         day_searches = [
             {
@@ -287,7 +287,7 @@ def get_visit_stats(db: Session) -> dict:
         .filter(SiteVisit.visited_on >= week_start)
         .group_by(SiteVisit.source)
         .order_by(func.count(SiteVisit.id).desc())
-        .limit(5)
+        .limit(20)
         .all()
     )
     sources = [

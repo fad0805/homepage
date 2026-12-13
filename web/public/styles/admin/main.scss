@@ -365,6 +365,36 @@ a.admin-dashboard-stat:visited {
   }
 }
 
+.admin-dashboard-sources__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.admin-dashboard-sources__filter {
+  padding: 0.08rem 0.38rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--admin-muted);
+  font: inherit;
+  font-size: 0.6rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--admin-primary);
+    color: var(--title-color);
+  }
+
+  &.is-active {
+    border-color: var(--admin-primary);
+    background: var(--admin-primary);
+    color: var(--admin-primary-ink, #fff);
+  }
+}
+
 .admin-dashboard-chart__bars {
   display: flex;
   align-items: stretch;

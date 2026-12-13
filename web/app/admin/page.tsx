@@ -170,6 +170,7 @@ export default function AdminHome() {
   const [selectedTrafficDate, setSelectedTrafficDate] = useState<
     string | null
   >(null);
+  const [externalOnly, setExternalOnly] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -352,8 +353,16 @@ export default function AdminHome() {
       ? "오늘"
       : formatDayLabel(selectedTrafficDay.date)
     : "최근 7일";
-  const trafficSources =
-    selectedTrafficDay?.sources ?? data?.visits.sources ?? [];
+  const trafficSources = useMemo(() => {
+    const sources = selectedTrafficDay?.sources ?? data?.visits.sources ?? [];
+    const filtered = externalOnly
+      ? sources.filter(
+          (source) =>
+            source.source !== "direct" && source.source !== "internal",
+        )
+      : sources;
+    return filtered.slice(0, 5);
+  }, [data, externalOnly, selectedTrafficDay]);
   const trafficSearches =
     selectedTrafficDay?.searches ?? data?.visits.searches ?? [];
 
@@ -593,9 +602,22 @@ export default function AdminHome() {
                 <div className="admin-dashboard-sources">
                   <div className="admin-dashboard-subhead">
                     <h3>유입 경로</h3>
-                    <span>
-                      {trafficLabel}
-                    </span>
+                    <div className="admin-dashboard-sources__actions">
+                      <span>{trafficLabel}</span>
+                      <button
+                        type="button"
+                        className={`admin-dashboard-sources__filter${
+                          externalOnly ? " is-active" : ""
+                        }`}
+                        aria-pressed={externalOnly}
+                        onClick={() =>
+                          setExternalOnly((current) => !current)
+                        }
+                        title="직접 유입과 내부 이동을 제외하고 외부 유입만 표시합니다."
+                      >
+                        외부만
+                      </button>
+                    </div>
                   </div>
                   {trafficSources.length ? (
                     <ul>
@@ -615,7 +637,9 @@ export default function AdminHome() {
                     </ul>
                   ) : (
                     <p className="admin-dashboard-empty">
-                      아직 유입 기록이 없습니다.
+                      {externalOnly
+                        ? "외부 유입 기록이 없습니다."
+                        : "아직 유입 기록이 없습니다."}
                     </p>
                   )}
                 </div>

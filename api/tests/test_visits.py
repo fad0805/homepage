@@ -9,7 +9,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from crud.visits import is_bot_request, is_trackable_path, normalize_source
+from crud.visits import (
+    get_visit_stats,
+    is_bot_request,
+    is_trackable_path,
+    normalize_source,
+    site_today,
+)
 from db.base import Base
 from models.visits import SiteVisit
 from routers.visits import VisitPayload, post_visit
@@ -247,6 +253,60 @@ class BotDetectionTests(unittest.TestCase):
         ):
             with self.subTest(user_agent=user_agent):
                 self.assertFalse(is_bot_request(user_agent, None))
+
+
+class VisitStatsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine)
+        self.db = self.Session()
+
+    def tearDown(self) -> None:
+        self.db.close()
+        self.engine.dispose()
+
+    def test_source_lists_are_not_truncated_to_five(self) -> None:
+        today = site_today()
+        sources = (
+            "direct",
+            "internal",
+            "a.example",
+            "b.example",
+            "c.example",
+            "d.example",
+            "e.example",
+            "f.example",
+        )
+        for index, source in enumerate(sources):
+            self.db.add(
+                SiteVisit(
+                    ip_hash=f"ip-{index}",
+                    source=source,
+                    referrer=None,
+                    path="/",
+                    visited_on=today,
+                )
+            )
+        self.db.commit()
+
+        stats = get_visit_stats(self.db)
+        self.assertEqual(len(stats["sources"]), len(sources))
+        self.assertEqual(
+            {entry["source"] for entry in stats["sources"]},
+            set(sources),
+        )
+
+        today_entry = next(
+            day
+            for day in stats["daily"]
+            if day["date"] == today.isoformat()
+        )
+        self.assertEqual(len(today_entry["sources"]), len(sources))
 
 
 class TrackablePathTests(unittest.TestCase):

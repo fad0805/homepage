@@ -12,6 +12,16 @@ function isTrackablePath(pathname: string) {
   return !pathname.endsWith("/signin");
 }
 
+function trackedPath() {
+  const { pathname, search } = window.location;
+  // Every character profile shares the same pathname, so keep the character
+  // id for attribution without storing unrelated query strings.
+  if (pathname.endsWith("/characters/profile")) {
+    return `${pathname}${search}`;
+  }
+  return pathname;
+}
+
 export function VisitTracker() {
   const { ready, isLoggedIn } = useAuth();
 
@@ -36,7 +46,7 @@ export function VisitTracker() {
       },
       body: JSON.stringify({
         referrer: document.referrer || "",
-        path: window.location.pathname,
+        path: trackedPath(),
       }),
       keepalive: true,
     }).catch(() => {
