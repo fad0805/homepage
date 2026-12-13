@@ -1,12 +1,11 @@
 from datetime import date, datetime, timedelta, timezone
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from models.visits import SiteVisit
-
 
 SITE_TIMEZONE = ZoneInfo("Asia/Seoul")
 
@@ -15,27 +14,43 @@ def site_today() -> date:
     return datetime.now(timezone.utc).astimezone(SITE_TIMEZONE).date()
 
 
-def normalize_source(referrer: str | None, request_host: str | None) -> str:
-    """Reduce a referrer URL to a compact, displayable traffic source."""
-    if not referrer:
-        return "direct"
+def _normalize_host(value: str | None) -> str | None:
+    """Return a lowercase hostname without a port or a leading ``www.``."""
+    if not value:
+        return None
+
+    # ``X-Forwarded-Host`` can contain a comma-separated proxy chain.
+    candidate = value.split(",", 1)[0].strip()
+    if not candidate:
+        return None
+
+    if "://" not in candidate:
+        candidate = f"//{candidate}"
 
     try:
-        host = urlparse(referrer).hostname
+        host = urlsplit(candidate).hostname
     except ValueError:
-        return "direct"
+        return None
 
+    if not host:
+        return None
+
+    host = host.lower()
+    host = host.removeprefix("www.")
+    return host or None
+
+
+def normalize_source(referrer: str | None, request_host: str | None) -> str:
+    """Reduce a referrer URL to a compact, displayable traffic source."""
+    host = _normalize_host(referrer)
     if not host:
         return "direct"
 
-    host = host.lower()
-    if host.startswith("www."):
-        host = host[4:]
-
-    if request_host:
-        site_host = request_host.split(":")[0].lower()
-        if host == site_host or host.endswith(f".{site_host}"):
-            return "internal"
+    site_host = _normalize_host(request_host)
+    if site_host and (
+        host == site_host or host.endswith(f".{site_host}")
+    ):
+        return "internal"
 
     return host[:255]
 
@@ -80,8 +95,7 @@ def extract_search_query(referrer: str | None) -> str | None:
         return None
 
     host = host.lower()
-    if host.startswith("www."):
-        host = host[4:]
+    host = host.removeprefix("www.")
 
     parameter = _search_query_parameter(host)
     if not parameter:

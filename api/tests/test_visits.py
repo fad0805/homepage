@@ -9,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from crud.visits import normalize_source
 from db.base import Base
 from models.visits import SiteVisit
 from routers.visits import VisitPayload, post_visit
@@ -109,6 +110,103 @@ class VisitRouteTests(unittest.TestCase):
         self.assertEqual(
             visit.referrer,
             "https://mastodon.social/@writer/123",
+        )
+
+    def test_internal_referrer_uses_forwarded_host(self) -> None:
+        response = self._post(
+            payload=VisitPayload(
+                referrer="https://my.daydream.ink/characters",
+                path="/characters/profile?character=3",
+            ),
+            headers={
+                "host": "api:8000",
+                "x-forwarded-host": "my.daydream.ink",
+            },
+        )
+
+        self.assertEqual(response, {"counted": True})
+        self.assertEqual(self._visit().source, "internal")
+
+    def test_internal_referrer_matches_www_and_apex(self) -> None:
+        response = self._post(
+            payload=VisitPayload(
+                referrer="https://my.daydream.ink/characters",
+                path="/characters",
+            ),
+            headers={
+                "host": "api:8000",
+                "x-forwarded-host": "www.my.daydream.ink",
+            },
+        )
+
+        self.assertEqual(response, {"counted": True})
+        self.assertEqual(self._visit().source, "internal")
+
+
+class NormalizeSourceTests(unittest.TestCase):
+    def test_empty_referrer_is_direct(self) -> None:
+        self.assertEqual(normalize_source(None, "example.com"), "direct")
+        self.assertEqual(normalize_source("", "example.com"), "direct")
+
+    def test_same_host_is_internal(self) -> None:
+        self.assertEqual(
+            normalize_source(
+                "https://example.com/characters",
+                "example.com",
+            ),
+            "internal",
+        )
+
+    def test_www_and_apex_match_in_either_direction(self) -> None:
+        self.assertEqual(
+            normalize_source(
+                "https://www.example.com/characters",
+                "example.com",
+            ),
+            "internal",
+        )
+        self.assertEqual(
+            normalize_source(
+                "https://example.com/characters",
+                "www.example.com",
+            ),
+            "internal",
+        )
+
+    def test_forwarded_host_list_and_port_are_normalized(self) -> None:
+        self.assertEqual(
+            normalize_source(
+                "https://example.com/characters",
+                "example.com:443, proxy.internal:8000",
+            ),
+            "internal",
+        )
+
+    def test_external_host_is_returned(self) -> None:
+        self.assertEqual(
+            normalize_source(
+                "https://kitsunesoba.com/page",
+                "api:8000",
+            ),
+            "kitsunesoba.com",
+        )
+
+    def test_subdomain_of_site_is_internal(self) -> None:
+        self.assertEqual(
+            normalize_source(
+                "https://sub.example.com/page",
+                "example.com",
+            ),
+            "internal",
+        )
+
+    def test_lookalike_domain_is_external(self) -> None:
+        self.assertEqual(
+            normalize_source(
+                "https://example.com.evil.test/page",
+                "example.com",
+            ),
+            "example.com.evil.test",
         )
 
 

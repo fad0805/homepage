@@ -34,7 +34,13 @@ def post_visit(
         referrer = (payload.referrer or "").strip() or None
     else:
         referrer = request.headers.get("referer")
-    source = normalize_source(referrer, request.headers.get("host"))
+    # Next.js rewrites proxy to http://api:8000 with changeOrigin, so the API
+    # sees Host: api:8000. Next forwards the public host in X-Forwarded-Host.
+    request_host = (
+        request.headers.get("x-forwarded-host")
+        or request.headers.get("host")
+    )
+    source = normalize_source(referrer, request_host)
     ip_hash = hashlib.sha256(get_client_ip(request).encode()).hexdigest()
 
     record_visit(
