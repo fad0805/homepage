@@ -14,6 +14,7 @@ import type {
   PlannerExternalEventsResponse,
   PlannerExternalSource,
   PlannerExternalSourcesResponse,
+  PlannerFeedState,
 } from "./planner-types";
 
 interface UsePlannerExternalOptions {
@@ -34,6 +35,7 @@ export function usePlannerExternal({
   const [sources, setSources] = useState<PlannerExternalSource[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [feed, setFeed] = useState<PlannerFeedState | null>(null);
   const requestRef = useRef(0);
 
   const loadEvents = useCallback(
@@ -77,6 +79,63 @@ export function usePlannerExternal({
     }
   }, [onError]);
 
+  const loadFeed = useCallback(async () => {
+    try {
+      const data = await apiFetch<PlannerFeedState>(
+        "/api/planner/feed",
+        { cache: "no-store" },
+      );
+      setFeed(data);
+    } catch {
+      setFeed(null);
+    }
+  }, []);
+
+  const enableFeed = useCallback(
+    async (rotate: boolean) => {
+      setSavingKey("feed");
+      try {
+        const data = await apiFetch<PlannerFeedState>(
+          "/api/planner/feed",
+          {
+            method: "POST",
+            body: JSON.stringify({ rotate }),
+          },
+        );
+        setFeed(data);
+        onError(null);
+      } catch (reason) {
+        onError(
+          reason instanceof Error
+            ? reason.message
+            : "내보내기 주소를 만들지 못했습니다.",
+        );
+      } finally {
+        setSavingKey(null);
+      }
+    },
+    [onError],
+  );
+
+  const disableFeed = useCallback(async () => {
+    setSavingKey("feed");
+    try {
+      const data = await apiFetch<PlannerFeedState>(
+        "/api/planner/feed",
+        { method: "DELETE" },
+      );
+      setFeed(data);
+      onError(null);
+    } catch (reason) {
+      onError(
+        reason instanceof Error
+          ? reason.message
+          : "내보내기 주소를 끄지 못했습니다.",
+      );
+    } finally {
+      setSavingKey(null);
+    }
+  }, [onError]);
 
   const replaceSources = useCallback(
     async (provider: ExternalCalendarProvider, feedUrls: string[]) => {
@@ -144,6 +203,9 @@ export function usePlannerExternal({
     void loadSources();
   }, [loadSources]);
 
+  useEffect(() => {
+    void loadFeed();
+  }, [loadFeed]);
 
   return {
     externalEvents: events,
@@ -151,8 +213,11 @@ export function usePlannerExternal({
     externalSettingsOpen: settingsOpen,
     setExternalSettingsOpen: setSettingsOpen,
     externalSavingKey: savingKey,
+    externalFeed: feed,
     loadExternalEvents: loadEvents,
     replaceExternalSources: replaceSources,
     updateExternalSource: updateSource,
+    enableExternalFeed: enableFeed,
+    disableExternalFeed: disableFeed,
   };
 }

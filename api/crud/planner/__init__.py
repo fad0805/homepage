@@ -32,6 +32,14 @@ from .external import (
     update_source,
 )
 
+from .feed import (
+    build_feed,
+    disable_feed,
+    enable_feed,
+    get_feed_state,
+    resolve_feed_token,
+)
+
 from .search import (
     search_planner,
 )
@@ -63,5 +71,10 @@ __all__ = [
     "update_source",
     "delete_source",
     "get_external_events",
+    "get_feed_state",
+    "enable_feed",
+    "disable_feed",
+    "resolve_feed_token",
+    "build_feed",
     "maintain_tasks",
 ]

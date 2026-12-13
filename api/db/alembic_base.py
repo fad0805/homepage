@@ -12,6 +12,7 @@ from models import (
     manuscript,
     memos,
     planner,
+    planner_feed,
     profiles,
     reminders,
     settings,

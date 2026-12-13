@@ -7,10 +7,12 @@ import { formatDateTime } from "@/lib/datetime";
 import type {
   ExternalCalendarProvider,
   PlannerExternalSource,
+  PlannerFeedState,
 } from "./planner-types";
 
 interface PlannerExternalSourcesProps {
   sources: PlannerExternalSource[];
+  feed: PlannerFeedState | null;
   savingKey: string | null;
   onClose: () => void;
   onSave: (
@@ -18,6 +20,8 @@ interface PlannerExternalSourcesProps {
     feedUrls: string[],
   ) => Promise<boolean>;
   onToggleHoliday: (enabled: boolean) => void;
+  onEnableFeed: (rotate: boolean) => void;
+  onDisableFeed: () => void;
 }
 
 const HELP_TEXT: Record<string, string> = {
@@ -47,12 +51,27 @@ function urlsOf(
 
 export function PlannerExternalSources({
   sources,
+  feed,
   savingKey,
   onClose,
   onSave,
   onToggleHoliday,
+  onEnableFeed,
+  onDisableFeed,
 }: PlannerExternalSourcesProps) {
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
+  const [origin, setOrigin] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
+  const feedUrl =
+    feed?.enabled && feed.token && origin
+      ? `${origin}/api/planner/feed/${feed.token}.ics`
+      : "";
+  const savingFeed = savingKey === "feed";
 
   useEffect(() => {
     setDrafts({
@@ -115,6 +134,82 @@ export function PlannerExternalSources({
           읽기 전용으로 가져옵니다. 원본에서 고친 내용이 15분 안에
           반영됩니다.
         </p>
+
+        <section className="planner-external-card is-export">
+          <div className="planner-external-head">
+            <strong>내 부록 내보내기</strong>
+            <span className="planner-external-count">.ics</span>
+          </div>
+          <p className="planner-external-help">
+            이 주소를 TickTick·구글 캘린더에 구독하면 부록의 일정과
+            기념일이 따라갑니다. 주소를 아는 사람은 누구나 읽을 수
+            있으니 공유하지 마세요.
+          </p>
+          {feedUrl ? (
+            <>
+              <div className="planner-external-url-row">
+                <input
+                  type="text"
+                  readOnly
+                  value={feedUrl}
+                  aria-label="부록 내보내기 주소"
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <button
+                  type="button"
+                  className="planner-text-button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      ?.writeText(feedUrl)
+                      .then(() => {
+                        setCopied(true);
+                        window.setTimeout(() => setCopied(false), 1500);
+                      })
+                      .catch(() => setCopied(false));
+                  }}
+                >
+                  {copied ? "복사됨" : "복사"}
+                </button>
+              </div>
+              <div className="planner-external-actions">
+                <p className="planner-external-status">
+                  {feed?.last_used_at
+                    ? `마지막 접근 ${formatDateTime(feed.last_used_at)}`
+                    : "아직 접근한 적이 없습니다."}
+                </p>
+                <span className="planner-external-actions-buttons">
+                  <button
+                    type="button"
+                    className="planner-text-button"
+                    disabled={savingFeed}
+                    onClick={() => onEnableFeed(true)}
+                  >
+                    재발급
+                  </button>
+                  <button
+                    type="button"
+                    className="planner-text-button is-danger"
+                    disabled={savingFeed}
+                    onClick={onDisableFeed}
+                  >
+                    사용 안 함
+                  </button>
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="planner-external-actions">
+              <button
+                type="button"
+                className="planner-text-button is-accent"
+                disabled={savingFeed}
+                onClick={() => onEnableFeed(false)}
+              >
+                {savingFeed ? "만드는 중…" : "주소 만들기"}
+              </button>
+            </div>
+          )}
+        </section>
 
         {FEED_PROVIDERS.map((provider) => {
           const rows = drafts[provider] ?? [];

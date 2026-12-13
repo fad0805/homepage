@@ -3041,3 +3041,27 @@
   gap: 0.4rem;
 }
 
+.planner-external-card.is-export {
+  border-color: color-mix(
+    in srgb,
+    var(--theme-main) 42%,
+    transparent
+  );
+  background: color-mix(
+    in srgb,
+    var(--theme-main) 6%,
+    transparent
+  );
+}
+
+.planner-external-actions-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.planner-external-actions .planner-external-status {
+  flex: 1;
+  min-width: 0;
+}

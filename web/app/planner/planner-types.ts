@@ -111,6 +111,13 @@ export interface PlannerExternalEventsResponse {
   events: PlannerExternalEvent[];
 }
 
+export interface PlannerFeedState {
+  enabled: boolean;
+  token: string | null;
+  created_at: string | null;
+  last_used_at: string | null;
+}
+
 export interface PlannerSpecialDate {
   id: number;
   title: string;

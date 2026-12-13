@@ -175,8 +175,11 @@ export default function PlannerClient({ username }: { username: string }) {
     externalSettingsOpen,
     setExternalSettingsOpen,
     externalSavingKey,
+    externalFeed,
     replaceExternalSources,
     updateExternalSource,
+    enableExternalFeed,
+    disableExternalFeed,
   } = usePlannerExternal({
     viewMonth,
     onError: setError,
@@ -1509,6 +1512,7 @@ export default function PlannerClient({ username }: { username: string }) {
       {externalSettingsOpen ? (
         <PlannerExternalSources
           sources={externalSources}
+          feed={externalFeed}
           savingKey={externalSavingKey}
           onClose={() => setExternalSettingsOpen(false)}
           onSave={replaceExternalSources}
@@ -1520,6 +1524,8 @@ export default function PlannerClient({ username }: { username: string }) {
               void updateExternalSource(holiday.id, { enabled });
             }
           }}
+          onEnableFeed={(rotate) => void enableExternalFeed(rotate)}
+          onDisableFeed={() => void disableExternalFeed()}
         />
       ) : null}
       {calendarModalOpen ? (

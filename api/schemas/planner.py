@@ -163,6 +163,17 @@ class PlannerExternalEventsResponse(BaseModel):
     events: list[PlannerExternalEventRead] = Field(default_factory=list)
 
 
+class PlannerFeedEnable(BaseModel):
+    rotate: bool = False
+
+
+class PlannerFeedState(BaseModel):
+    enabled: bool
+    token: str | None = None
+    created_at: datetime | None = None
+    last_used_at: datetime | None = None
+
+
 class PlannerEventPreview(BaseModel):
     available: bool
     entity_type: str
