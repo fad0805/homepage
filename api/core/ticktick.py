@@ -166,10 +166,18 @@ def fetch_projects(access_token: str) -> list[dict]:
 
 
 def fetch_project_tasks(access_token: str, project_id: str) -> list[dict]:
-    payload = _api_get(access_token, f"/project/{project_id}/task")
-    if not isinstance(payload, list):
+    """List a project's tasks.
+
+    The Open API has no plain "list tasks" route; ``/project/{id}/data``
+    returns the project together with its tasks.
+    """
+    payload = _api_get(access_token, f"/project/{project_id}/data")
+    if not isinstance(payload, dict):
         return []
-    return [item for item in payload if isinstance(item, dict)]
+    tasks = payload.get("tasks")
+    if not isinstance(tasks, list):
+        return []
+    return [item for item in tasks if isinstance(item, dict)]
 
 
 def _parse_datetime(value: object, tz_name: str | None) -> datetime | None:
@@ -257,7 +265,14 @@ def collect_active_events(access_token: str) -> list[dict]:
         if not project_id:
             continue
         name = str(project.get("name") or "").strip() or LABEL
-        for task in fetch_project_tasks(access_token, project_id):
+        try:
+            tasks = fetch_project_tasks(access_token, project_id)
+        except TickTickAuthError:
+            raise
+        except TickTickError:
+            # A project deleted or unshared mid-sync must not hide the rest.
+            continue
+        for task in tasks:
             event = normalize_task(task, name)
             if event is not None:
                 events.append(event)

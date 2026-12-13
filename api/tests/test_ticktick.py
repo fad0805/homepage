@@ -96,6 +96,56 @@ class NormalizeTaskTests(unittest.TestCase):
         )
 
 
+class ProjectDataTests(unittest.TestCase):
+    def test_project_data_tasks_are_read_from_the_wrapper(self) -> None:
+        payload = {
+            "project": {"id": "p1", "name": "업무"},
+            "tasks": [task(), {"id": "done", "status": 2, "title": "끝"}],
+        }
+        with patch.object(ticktick, "_api_get", return_value=payload) as get:
+            tasks = ticktick.fetch_project_tasks("access", "p1")
+        get.assert_called_once_with("access", "/project/p1/data")
+        self.assertEqual(len(tasks), 2)
+
+    def test_unexpected_payload_is_empty(self) -> None:
+        with patch.object(ticktick, "_api_get", return_value=[]):
+            self.assertEqual(
+                ticktick.fetch_project_tasks("access", "p1"),
+                [],
+            )
+
+    def test_one_broken_project_does_not_abort_the_sync(self) -> None:
+        tasks = [task()]
+        with patch.object(
+            ticktick,
+            "fetch_projects",
+            return_value=[{"id": "bad", "name": "실패"}, {"id": "ok", "name": "업무"}],
+        ), patch.object(
+            ticktick,
+            "fetch_project_tasks",
+            side_effect=[
+                ticktick.TickTickError("HTTP 404"),
+                tasks,
+            ],
+        ):
+            events = ticktick.collect_active_events("access")
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["source_name"], "업무")
+
+    def test_auth_error_still_aborts(self) -> None:
+        with patch.object(
+            ticktick,
+            "fetch_projects",
+            return_value=[{"id": "p1", "name": "업무"}],
+        ), patch.object(
+            ticktick,
+            "fetch_project_tasks",
+            side_effect=ticktick.TickTickAuthError("expired"),
+        ):
+            with self.assertRaises(ticktick.TickTickAuthError):
+                ticktick.collect_active_events("access")
+
+
 class WindowTests(unittest.TestCase):
     def test_events_are_filtered_by_day(self) -> None:
         events = [
