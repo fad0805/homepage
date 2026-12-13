@@ -131,6 +131,16 @@ class OAuthStateTests(unittest.TestCase):
         self.assertIsNone(ticktick_crud.read_oauth_state(""))
 
 
+class RouterShadowingTests(unittest.TestCase):
+    def test_callback_decoder_is_not_shadowed_by_a_route(self) -> None:
+        # `read_ticktick_state` must stay the CRUD decoder. If a route
+        # function reuses the name, the callback calls it with a string and
+        # crashes with AttributeError.
+        from routers import planner as planner_routes
+
+        self.assertIsNone(planner_routes.read_ticktick_state("not-a-token"))
+
+
 class TickTickDatabaseTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.engine = create_engine(

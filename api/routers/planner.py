@@ -434,7 +434,7 @@ def _ticktick_redirect_uri(request: Request) -> str:
 
 
 @router.get("/ticktick", response_model=PlannerTickTickState)
-def read_ticktick_state(
+def read_ticktick_connection(
     response: Response,
     db: Session = Depends(get_db),
     user=Depends(require_auth),
