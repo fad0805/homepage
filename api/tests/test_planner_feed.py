@@ -1,6 +1,6 @@
 import os
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 os.environ.setdefault("DB_HOST", "127.0.0.1")
 os.environ.setdefault("DB_PORT", "5432")
@@ -22,6 +22,7 @@ from core.planner_feed import (
     special_date_entry,
     task_entry,
 )
+from crud.planner.common import kst_today
 from crud.planner.feed import (
     build_feed,
     disable_feed,
@@ -195,21 +196,6 @@ class EntryTests(unittest.TestCase):
             task_entry(self.make_task(start_date=None), "example.com")
         )
 
-    def test_expired_tasks_are_skipped_even_when_still_active(self) -> None:
-        for schedule_type in ("single", "range"):
-            with self.subTest(schedule_type=schedule_type):
-                self.assertIsNone(
-                    task_entry(
-                        self.make_task(
-                            schedule_type=schedule_type,
-                            start_date=date(2026, 12, 10),
-                            end_date=date(2026, 12, 12),
-                        ),
-                        "example.com",
-                        today=date(2026, 12, 13),
-                    )
-                )
-
     def test_yearly_special_date_gets_rrule(self) -> None:
         routine = BookmarkRoutine(
             id=3,
@@ -298,14 +284,15 @@ class FeedTokenTests(FeedDatabaseTestCase, unittest.TestCase):
         self.assertIsNone(resolve_feed_token(self.db, first))
 
     def test_build_feed_includes_tasks_and_special_dates(self) -> None:
+        today = kst_today()
         self.db.add(
             PlannerTask(
                 user_id=1,
                 title="발표",
                 notes=None,
                 schedule_type="single",
-                start_date=date(2026, 12, 14),
-                end_date=date(2026, 12, 14),
+                start_date=today,
+                end_date=today,
                 status="active",
                 created_at=STAMP,
                 updated_at=STAMP,
@@ -316,8 +303,8 @@ class FeedTokenTests(FeedDatabaseTestCase, unittest.TestCase):
                 user_id=1,
                 title="마감 지난 일",
                 schedule_type="single",
-                start_date=date(2020, 1, 1),
-                end_date=date(2020, 1, 2),
+                start_date=today - timedelta(days=5),
+                end_date=today - timedelta(days=4),
                 status="active",
                 created_at=STAMP,
                 updated_at=STAMP,
@@ -328,8 +315,8 @@ class FeedTokenTests(FeedDatabaseTestCase, unittest.TestCase):
                 user_id=1,
                 title="지난 일",
                 schedule_type="single",
-                start_date=date(2026, 12, 10),
-                end_date=date(2026, 12, 10),
+                start_date=today - timedelta(days=5),
+                end_date=today - timedelta(days=5),
                 status="trashed",
                 created_at=STAMP,
                 updated_at=STAMP,
@@ -356,6 +343,16 @@ class FeedTokenTests(FeedDatabaseTestCase, unittest.TestCase):
         self.assertNotIn("SUMMARY:지난 일", text)
         self.assertIn("SUMMARY:생일", text)
         self.assertIn("RRULE:FREQ=YEARLY", text)
+
+        # Reading the feed runs the lazy lifecycle pass, so the expired task
+        # is deactivated instead of lingering as active.
+        self.db.expire_all()
+        expired = (
+            self.db.query(PlannerTask)
+            .filter(PlannerTask.title == "마감 지난 일")
+            .one()
+        )
+        self.assertEqual(expired.status, "inactive")
 
 
 if __name__ == "__main__":

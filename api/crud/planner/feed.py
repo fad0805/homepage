@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from .common import *  # noqa: F401,F403
+from .tasks import maintain_tasks
 
 from core.planner_feed import (
     build_calendar,
@@ -98,6 +99,10 @@ def resolve_feed_token(
 
 def build_feed(db: Session, user_id: int) -> str:
     """Render the account's planner tasks and anniversaries as iCal text."""
+    # The feed is read by external calendars, so it may be the only reader
+    # an account has. Run the same lazy lifecycle pass as the planner UI so
+    # expired tasks are deactivated and drop out of the feed on their own.
+    maintain_tasks(db, user_id)
     host = _uid_host()
     entries: list[dict] = []
     tasks = (
