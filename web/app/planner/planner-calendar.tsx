@@ -1,5 +1,6 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 
+import { ExternalCalendarIcon } from "./planner-icons";
 import type {
   CalendarWeek,
   PlannerDateMarker,
@@ -100,10 +101,12 @@ export function PlannerCalendar({
           </button>
           <button
             type="button"
-            className="planner-text-button"
+            className="planner-icon-button is-compact"
+            aria-label="외부 캘린더 설정"
+            title="외부 캘린더"
             onClick={onOpenExternalSources}
           >
-            외부 캘린더
+            <ExternalCalendarIcon />
           </button>
         </div>
       </div>

@@ -1029,6 +1029,24 @@
   .planner-text-button {
     font-size: 0.62rem;
   }
+
+  .planner-icon-button.is-compact {
+    width: 1.6rem;
+    height: 1.6rem;
+    border-color: transparent;
+    color: var(--title-color);
+    opacity: 0.72;
+
+    &:hover,
+    &:focus-visible {
+      border-color: color-mix(
+        in srgb,
+        var(--theme-main) 40%,
+        transparent
+      );
+      opacity: 1;
+    }
+  }
 }
 
 .planner-side {
