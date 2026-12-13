@@ -27,11 +27,13 @@ def post_visit(
     if current_user is not None:
         return {"counted": False}
 
-    referrer = (
-        payload.referrer
-        if payload and payload.referrer
-        else request.headers.get("referer")
-    )
+    if payload is not None:
+        # The tracker always sends a body. An empty referrer means a direct
+        # visit, not "use the Referer of the /api/visits request" — that header
+        # is the current page URL and would look like an internal referral.
+        referrer = (payload.referrer or "").strip() or None
+    else:
+        referrer = request.headers.get("referer")
     source = normalize_source(referrer, request.headers.get("host"))
     ip_hash = hashlib.sha256(get_client_ip(request).encode()).hexdigest()
 
