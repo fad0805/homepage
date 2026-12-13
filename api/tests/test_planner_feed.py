@@ -122,6 +122,32 @@ class EntryTests(unittest.TestCase):
         self.assertEqual(entry["start"], date(2026, 12, 14))
         self.assertIsNone(entry["rrule"])
 
+    def test_single_task_exports_only_its_due_date(self) -> None:
+        entry = task_entry(
+            self.make_task(
+                schedule_type="single",
+                start_date=date(2026, 12, 10),
+                end_date=date(2026, 12, 16),
+            ),
+            "example.com",
+        )
+        assert entry is not None
+        self.assertEqual(entry["start"], date(2026, 12, 16))
+        self.assertEqual(entry["end"], date(2026, 12, 16))
+
+    def test_range_task_keeps_its_period(self) -> None:
+        entry = task_entry(
+            self.make_task(
+                schedule_type="range",
+                start_date=date(2026, 12, 10),
+                end_date=date(2026, 12, 16),
+            ),
+            "example.com",
+        )
+        assert entry is not None
+        self.assertEqual(entry["start"], date(2026, 12, 10))
+        self.assertEqual(entry["end"], date(2026, 12, 16))
+
     def test_inactive_or_undated_tasks_are_skipped(self) -> None:
         self.assertIsNone(
             task_entry(self.make_task(status="trashed"), "example.com")

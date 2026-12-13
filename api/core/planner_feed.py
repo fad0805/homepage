@@ -106,10 +106,17 @@ def task_entry(task, host: str) -> dict | None:
         return None
     if task.start_date is None:
         return None
-    start = task.start_date
-    end = task.end_date or start
-    if end < start:
-        end = start
+    if task.schedule_type == "single":
+        # A single task is a deadline window, not a period. Export it as a
+        # one-day event on its due date so subscribing calendars show it once.
+        day = task.end_date or task.start_date
+        start = day
+        end = day
+    else:
+        start = task.start_date
+        end = task.end_date or start
+        if end < start:
+            end = start
     return {
         "uid": f"planner-task-{task.id}@{host}",
         "title": task.title,
