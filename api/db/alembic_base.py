@@ -3,6 +3,7 @@ from models import (
     bookmark,
     books,
     calendar_reminders,
+    calendar_source,
     chapter_drafts,
     characters,
     illustrations,

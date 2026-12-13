@@ -35,6 +35,7 @@ import { PlannerTabs } from "./planner-tabs";
 import { usePlannerColors } from "./use-planner-colors";
 import { usePlannerData } from "./use-planner-data";
 import { usePlannerEventPreview } from "./use-planner-event-preview";
+import { usePlannerExternal } from "./use-planner-external";
 import { usePlannerMonthPicker } from "./use-planner-month-picker";
 import { usePlannerSearch } from "./use-planner-search";
 import { usePlannerTaskDetail } from "./use-planner-task-detail";
@@ -46,6 +47,7 @@ import { PlannerChipManager } from "./planner-chip-manager";
 import { PlannerColorPanel } from "./planner-color-panel";
 import { PlannerDatePanel } from "./planner-date-panel";
 import { PlannerEventPreviewModal } from "./planner-event-preview-modal";
+import { PlannerExternalSources } from "./planner-external-sources";
 import { PlannerFilterForm } from "./planner-filter-form";
 import { PlannerInactivePanel } from "./planner-inactive-panel";
 import { PlannerMonthPicker } from "./planner-month-picker";
@@ -90,6 +92,7 @@ import {
   colorGroupLabel,
   emptyForm,
   eventDate,
+  externalEventAppearsOn,
   fieldLabel,
   formatDayLabel,
   monthBounds,
@@ -164,6 +167,18 @@ export default function PlannerClient({ username }: { username: string }) {
     setSearchFrom,
     setSearchTo,
     setForm,
+    onError: setError,
+  });
+  const {
+    externalEvents,
+    externalSources,
+    externalSettingsOpen,
+    setExternalSettingsOpen,
+    externalSavingProvider,
+    saveExternalSource,
+    removeExternalSource,
+  } = usePlannerExternal({
+    viewMonth,
     onError: setError,
   });
   const {
@@ -513,6 +528,13 @@ export default function PlannerClient({ username }: { username: string }) {
         specialDateAppearsOn(item, selectedDate),
       ),
     [specialDates, selectedDate],
+  );
+  const selectedExternalEvents = useMemo(
+    () =>
+      externalEvents.filter((item) =>
+        externalEventAppearsOn(item, selectedDate),
+      ),
+    [externalEvents, selectedDate],
   );
   const historyCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1297,6 +1319,7 @@ export default function PlannerClient({ username }: { username: string }) {
               calendarTasks={calendarTasks}
               specialDates={specialDates}
               dateMarkers={dateMarkers}
+              externalEvents={externalEvents}
               today={today}
               selectedDate={selectedDate}
               dragBounds={dragBounds}
@@ -1305,6 +1328,7 @@ export default function PlannerClient({ username }: { username: string }) {
               onChangeMonth={changeMonth}
               onOpenMonthPicker={openMonthPicker}
               onOpenSpecialManager={openSpecialManager}
+              onOpenExternalSources={() => setExternalSettingsOpen(true)}
               onStartDrag={startCalendarDrag}
               onSelectDate={selectDate}
             />
@@ -1341,6 +1365,7 @@ export default function PlannerClient({ username }: { username: string }) {
                     eventsLoading={eventsLoading}
                     tasks={selectedTasks}
                     events={selectedEvents}
+                    externalEvents={selectedExternalEvents}
                     renderTaskCard={renderTaskCard}
                     onOpenMarker={openMarkerEditor}
                     onOpenMarkerList={openMarkerList}
@@ -1479,6 +1504,17 @@ export default function PlannerClient({ username }: { username: string }) {
           onMonthChange={setMonthPickerMonth}
           onClose={closeMonthPicker}
           onApply={applyMonthPicker}
+        />
+      ) : null}
+      {externalSettingsOpen ? (
+        <PlannerExternalSources
+          sources={externalSources}
+          savingProvider={externalSavingProvider}
+          onClose={() => setExternalSettingsOpen(false)}
+          onSave={(provider, patch) =>
+            void saveExternalSource(provider, patch)
+          }
+          onRemove={(provider) => void removeExternalSource(provider)}
         />
       ) : null}
       {calendarModalOpen ? (

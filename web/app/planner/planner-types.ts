@@ -78,6 +78,40 @@ export interface PlannerColorsResponse {
   colors: PlannerColor[];
 }
 
+export type ExternalCalendarProvider = "google" | "ticktick" | "holiday";
+
+export interface PlannerExternalSource {
+  provider: ExternalCalendarProvider;
+  name: string;
+  color: string | null;
+  enabled: boolean;
+  feed_url_set: boolean;
+  feed_url_preview: string | null;
+  last_synced_at: string | null;
+  last_error: string | null;
+  needs_feed_url: boolean;
+}
+
+export interface PlannerExternalSourcesResponse {
+  sources: PlannerExternalSource[];
+}
+
+export interface PlannerExternalEvent {
+  id: string;
+  provider: ExternalCalendarProvider;
+  source_name: string;
+  color: string | null;
+  title: string;
+  start: string;
+  end: string;
+  all_day: boolean;
+  location: string | null;
+}
+
+export interface PlannerExternalEventsResponse {
+  events: PlannerExternalEvent[];
+}
+
 export interface PlannerSpecialDate {
   id: number;
   title: string;

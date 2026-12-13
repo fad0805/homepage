@@ -1,18 +1,22 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from core.external_calendar import MAX_WINDOW_DAYS
 from crud.planner import (
     complete_task,
     create_completed_record,
     create_task,
     deactivate_task,
     delete_color,
+    delete_source,
     delete_task_permanently,
     get_colors,
     get_event_preview,
     get_events,
+    get_external_events,
+    get_sources,
     get_tasks,
     reorder_colors,
     restore_task,
@@ -21,6 +25,7 @@ from crud.planner import (
     trash_task,
     update_color,
     update_task,
+    upsert_source,
 )
 from db.session import get_db
 from routers.utils import require_auth
@@ -34,6 +39,9 @@ from schemas.planner import (
     PlannerEventPreview,
     PlannerEventRead,
     PlannerEventsResponse,
+    PlannerExternalEventsResponse,
+    PlannerExternalSourceUpdate,
+    PlannerExternalSourcesResponse,
     PlannerSearchResponse,
     PlannerTaskCreate,
     PlannerTaskRead,
@@ -252,3 +260,70 @@ def read_event_preview(
 ):
     _no_store(response)
     return get_event_preview(db, event_id, user.id)
+
+
+@router.get(
+    "/sources",
+    response_model=PlannerExternalSourcesResponse,
+)
+def read_calendar_sources(
+    response: Response,
+    db: Session = Depends(get_db),
+    user=Depends(require_auth),
+):
+    _no_store(response)
+    return get_sources(db, user.id)
+
+
+@router.put(
+    "/sources/{provider}",
+    response_model=PlannerExternalSourcesResponse,
+)
+def put_calendar_source(
+    provider: str,
+    payload: PlannerExternalSourceUpdate,
+    response: Response,
+    db: Session = Depends(get_db),
+    user=Depends(require_auth),
+):
+    _no_store(response)
+    return upsert_source(db, provider, payload, user.id)
+
+
+@router.delete(
+    "/sources/{provider}",
+    response_model=PlannerExternalSourcesResponse,
+)
+def remove_calendar_source(
+    provider: str,
+    response: Response,
+    db: Session = Depends(get_db),
+    user=Depends(require_auth),
+):
+    _no_store(response)
+    return delete_source(db, provider, user.id)
+
+
+@router.get(
+    "/external",
+    response_model=PlannerExternalEventsResponse,
+)
+def read_external_events(
+    start: date,
+    end: date,
+    response: Response,
+    db: Session = Depends(get_db),
+    user=Depends(require_auth),
+):
+    _no_store(response)
+    if end < start:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="종료일이 시작일보다 빠릅니다.",
+        )
+    if (end - start).days + 1 > MAX_WINDOW_DAYS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="한 번에 조회할 수 있는 기간을 넘었습니다.",
+        )
+    return get_external_events(db, user.id, start, end)

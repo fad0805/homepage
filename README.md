@@ -16,7 +16,8 @@
 - **주석**: 로그인한 작가의 개인 메모
 - **책갈피**: 루틴·카테고리·기분 태그·목표·별점·회고·디데이, 기간별 통계와
   달성 기록
-- **부록(플래너)**: 일정·할 일·색상 칩·완료/변경 이력·기간 검색
+- **부록(플래너)**: 일정·할 일·색상 칩·완료/변경 이력·기간 검색,
+  구글 캘린더·TickTick·대한민국 공휴일 읽기 전용 연동
 - **내보내기**: 전체 또는 범위별 ZIP 아카이브. 콘텐츠와 이미지, 책갈피 기록을
   데이터베이스 구조와 무관한 JSON으로 보존
 - **검색·방문 통계·Mastodon 연동**: 공개 검색, 관리자 방문 통계, 알림 게시 설정
@@ -299,7 +300,7 @@ API 컨테이너는 시작 시 `api/entrypoint.sh`에서 `alembic upgrade head`�
 | 링크 | `/api/links`, `/api/links/{id}`, `/api/links/reorder`, `/api/links/upload`, `/api/links/categories` | 쓰기 |
 | 주석 | `GET/POST /api/memos`, `PUT/DELETE /api/memos/{id}` | 로그인 |
 | 책갈피 | `/api/bookmark`, `/api/bookmark/today`, `/api/bookmark/statistics`, `/api/bookmark/routines`, `/api/bookmark/routines/order`, `/api/bookmark/routines/{id}/check`, `/api/bookmark/routines/{id}/history`, `/api/bookmark/categories`, `/api/bookmark/mood-tags`, `/api/bookmark/special-dates`, `/api/bookmark/goals`, `/api/bookmark/day-meta`, `/api/bookmark/rating`, `/api/bookmark/review` | 로그인 |
-| 부록 | `/api/planner/tasks`, `/api/planner/colors`, `/api/planner/events`, `/api/planner/search`, `/api/planner/completed` | 로그인 |
+| 부록 | `/api/planner/tasks`, `/api/planner/colors`, `/api/planner/events`, `/api/planner/search`, `/api/planner/completed`, `/api/planner/sources`, `/api/planner/external` | 로그인 |
 | 인덱스 | `GET/PUT /api/index-page`, `GET /api/index-page/mine`, `POST /api/index-page/upload` | 쓰기 |
 | 갤러리 | `POST /api/gallery/unlock`, `GET /api/gallery/status`, `/api/gallery/invites`, `/api/gallery/sessions` | 일부 관리자 |
 | 내보내기 | `POST /api/archive/jobs`, `GET /api/archive/jobs`, `GET /api/archive/jobs/{id}`, `GET /api/archive/jobs/{id}/download` | 로그인/관리자 |

@@ -6,10 +6,15 @@ import { formatTime24h, type BookmarkPeriod } from "@/lib/bookmark";
 import type {
   PlannerDateMarker,
   PlannerEvent,
+  PlannerExternalEvent,
   PlannerSpecialDate,
   PlannerTask,
 } from "./planner-types";
-import { formatDateOnly, specialDdayLabel } from "./planner-utils";
+import {
+  externalEventTimeLabel,
+  formatDateOnly,
+  specialDdayLabel,
+} from "./planner-utils";
 import { PlannerHistoryList } from "./planner-history-list";
 
 interface PlannerDayDetailProps {
@@ -20,6 +25,7 @@ interface PlannerDayDetailProps {
   eventsLoading: boolean;
   tasks: PlannerTask[];
   events: PlannerEvent[];
+  externalEvents: PlannerExternalEvent[];
   renderTaskCard: (task: PlannerTask) => ReactNode;
   onOpenMarker: (item: PlannerDateMarker) => void;
   onOpenMarkerList: () => void;
@@ -35,6 +41,7 @@ export function PlannerDayDetail({
   eventsLoading,
   tasks,
   events,
+  externalEvents,
   renderTaskCard,
   onOpenMarker,
   onOpenMarkerList,
@@ -213,6 +220,38 @@ const renderDaySpecialDates = (items: PlannerSpecialDate[]) => {
   );
 };
 
+const renderDayExternalEvents = (items: PlannerExternalEvent[]) => {
+  if (items.length === 0) return null;
+  return (
+    <div className="planner-external-day-section">
+      <div className="planner-external-day-heading">
+        <span>외부 캘린더</span>
+        <span>{items.length}</span>
+      </div>
+      <ul className="planner-external-day-list">
+        {items.map((item) => (
+          <li key={item.id} className="planner-external-day-item">
+            <span
+              className="planner-external-day-dot"
+              style={{
+                backgroundColor: item.color ?? "var(--theme-main)",
+              }}
+            />
+            <span className="planner-external-day-body">
+              <strong>{item.title}</strong>
+              <span className="planner-external-day-meta">
+                {externalEventTimeLabel(item)}
+                {item.location ? ` · ${item.location}` : ""}
+                {` · ${item.source_name}`}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 const renderDayDetail = (
   dateTasks: PlannerTask[],
   dateEvents: PlannerEvent[],
@@ -221,6 +260,7 @@ const renderDayDetail = (
   <>
     {renderTopDdays(topDdays)}
     {renderDaySpecialDates(dateSpecialDates)}
+    {renderDayExternalEvents(externalEvents)}
     {renderDayBookmark()}
     {renderDayTasks(dateTasks)}
     {renderHistory(dateEvents)}

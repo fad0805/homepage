@@ -5,6 +5,7 @@ import type {
   CalendarWeek,
   PlannerDateMarker,
   PlannerEvent,
+  PlannerExternalEvent,
   PlannerSpecialDate,
   PlannerTask,
   RangeSegment,
@@ -305,4 +306,48 @@ export function colorGroupLabel(group: {
   return group.key === "unassigned"
     ? "미지정"
     : group.name || (group.color || "").toUpperCase();
+}
+
+export function externalEventDates(event: PlannerExternalEvent): [
+  string,
+  string,
+] {
+  const start = event.all_day ? event.start : event.start.slice(0, 10);
+  let end = event.all_day ? event.end : event.end.slice(0, 10);
+  if (!event.all_day && end > start && event.end.slice(11, 16) === "00:00") {
+    // A timed event ending at midnight belongs to the previous day only.
+    end = addDays(end, -1);
+  }
+  return [start, end];
+}
+
+export function externalEventAppearsOn(
+  event: PlannerExternalEvent,
+  date: string,
+) {
+  const [start, end] = externalEventDates(event);
+  return start <= date && date <= end;
+}
+
+export function externalEventTimeLabel(event: PlannerExternalEvent) {
+  if (event.all_day) return "종일";
+  const startDate = event.start.slice(0, 10);
+  const endDate = event.end.slice(0, 10);
+  const startTime = event.start.slice(11, 16);
+  const endTime = event.end.slice(11, 16);
+  if (startDate === endDate) {
+    return `${startTime}–${endTime}`;
+  }
+  return `${formatDateOnly(startDate)} ${startTime} – ${formatDateOnly(
+    endDate,
+  )} ${endTime}`;
+}
+
+export function sortExternalEvents(events: PlannerExternalEvent[]) {
+  return [...events].sort((a, b) => {
+    const aStart = a.all_day ? "0000" : a.start.slice(11, 16);
+    const bStart = b.all_day ? "0000" : b.start.slice(11, 16);
+    if (aStart !== bStart) return aStart.localeCompare(bStart);
+    return a.title.localeCompare(b.title, "ko");
+  });
 }

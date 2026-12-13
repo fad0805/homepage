@@ -3,11 +3,13 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import type {
   CalendarWeek,
   PlannerDateMarker,
+  PlannerExternalEvent,
   PlannerSpecialDate,
   PlannerTask,
 } from "./planner-types";
 import {
   dateMarkerAppearsOn,
+  externalEventAppearsOn,
   formatDayLabel,
   monthLabel,
   specialDateAppearsOn,
@@ -22,6 +24,7 @@ interface PlannerCalendarProps {
   calendarTasks: PlannerTask[];
   specialDates: PlannerSpecialDate[];
   dateMarkers: PlannerDateMarker[];
+  externalEvents: PlannerExternalEvent[];
   today: string;
   selectedDate: string;
   dragBounds: [string, string] | null;
@@ -30,6 +33,7 @@ interface PlannerCalendarProps {
   onChangeMonth: (delta: number) => void;
   onOpenMonthPicker: () => void;
   onOpenSpecialManager: () => void;
+  onOpenExternalSources: () => void;
   onStartDrag: (
     event: ReactPointerEvent<HTMLButtonElement>,
     date: string,
@@ -44,6 +48,7 @@ export function PlannerCalendar({
   calendarTasks,
   specialDates,
   dateMarkers,
+  externalEvents,
   today,
   selectedDate,
   dragBounds,
@@ -52,6 +57,7 @@ export function PlannerCalendar({
   onChangeMonth,
   onOpenMonthPicker,
   onOpenSpecialManager,
+  onOpenExternalSources,
   onStartDrag,
   onSelectDate,
 }: PlannerCalendarProps) {
@@ -92,6 +98,13 @@ export function PlannerCalendar({
           >
             기념일
           </button>
+          <button
+            type="button"
+            className="planner-text-button"
+            onClick={onOpenExternalSources}
+          >
+            외부 캘린더
+          </button>
         </div>
       </div>
       <p className="planner-calendar-hint">
@@ -123,6 +136,15 @@ export function PlannerCalendar({
                 const dayMarkers = dateMarkers.filter((marker) =>
                   dateMarkerAppearsOn(marker, cell.date),
                 );
+                const dayExternal = externalEvents.filter((item) =>
+                  externalEventAppearsOn(item, cell.date),
+                );
+                const weekday = new Date(
+                  `${cell.date}T00:00:00Z`,
+                ).getUTCDay();
+                const dayHasHoliday = dayExternal.some(
+                  (item) => item.provider === "holiday",
+                );
                 const historyCount =
                   historyCounts.get(cell.date) ?? 0;
                 const historyLevel =
@@ -153,12 +175,16 @@ export function PlannerCalendar({
                       cell.inMonth ? "" : "is-outside",
                       cell.date === today ? "is-today" : "",
                       cell.date === selectedDate ? "is-selected" : "",
+                      weekday === 6 ? "is-saturday" : "",
+                      weekday === 0 ? "is-sunday" : "",
+                      dayHasHoliday ? "has-holiday" : "",
                       historyLevel > 0
                         ? `history-level-${historyLevel}`
                         : "",
                       dayTaskCount > 0 ||
                       daySpecialDates.length > 0 ||
-                      dayMarkers.length > 0
+                      dayMarkers.length > 0 ||
+                      dayExternal.length > 0
                         ? "has-items"
                         : "",
                       inDragRange ? "is-drag-range" : "",
@@ -185,6 +211,10 @@ export function PlannerCalendar({
                     }${
                       dayMarkers.length > 0
                         ? `, 마커 ${dayMarkers.length}개`
+                        : ""
+                    }${
+                      dayExternal.length > 0
+                        ? `, 외부 일정 ${dayExternal.length}개`
                         : ""
                     }${
                       historyCount > 0
@@ -240,6 +270,35 @@ export function PlannerCalendar({
                         {daySpecialDates.length > 2 ? (
                           <span className="planner-day-special-more">
                             +{daySpecialDates.length - 2}
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : null}
+                    {dayExternal.length > 0 ? (
+                      <span className="planner-day-externals">
+                        {dayExternal.slice(0, 2).map((item) => (
+                          <span
+                            className={`planner-day-external${
+                              item.provider === "holiday"
+                                ? " is-holiday"
+                                : ""
+                            }`}
+                            key={item.id}
+                            title={`${item.title} · ${item.source_name}`}
+                          >
+                            <span
+                              className="planner-day-external-dot"
+                              style={{
+                                backgroundColor:
+                                  item.color ?? "var(--theme-main)",
+                              }}
+                            />
+                            <span>{item.title}</span>
+                          </span>
+                        ))}
+                        {dayExternal.length > 2 ? (
+                          <span className="planner-day-external-more">
+                            +{dayExternal.length - 2}
                           </span>
                         ) : null}
                       </span>

@@ -118,6 +118,47 @@ class PlannerSearchResponse(BaseModel):
     events: list[PlannerEventRead] = Field(default_factory=list)
 
 
+class PlannerExternalSourceUpdate(BaseModel):
+    feed_url: str | None = Field(default=None, max_length=2000)
+    enabled: bool | None = None
+    color: str | None = Field(
+        default=None,
+        pattern=r"^#[0-9a-fA-F]{6}$",
+    )
+
+
+class PlannerExternalSourceRead(BaseModel):
+    provider: str
+    name: str
+    color: str | None = None
+    enabled: bool
+    feed_url_set: bool = False
+    feed_url_preview: str | None = None
+    last_synced_at: datetime | None = None
+    last_error: str | None = None
+    needs_feed_url: bool = False
+
+
+class PlannerExternalSourcesResponse(BaseModel):
+    sources: list[PlannerExternalSourceRead] = Field(default_factory=list)
+
+
+class PlannerExternalEventRead(BaseModel):
+    id: str
+    provider: str
+    source_name: str
+    color: str | None = None
+    title: str
+    start: str
+    end: str
+    all_day: bool
+    location: str | None = None
+
+
+class PlannerExternalEventsResponse(BaseModel):
+    events: list[PlannerExternalEventRead] = Field(default_factory=list)
+
+
 class PlannerEventPreview(BaseModel):
     available: bool
     entity_type: str

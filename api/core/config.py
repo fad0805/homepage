@@ -85,6 +85,19 @@ REMINDER_DELIVERY_RETENTION_DAYS = max(
     int(os.getenv('REMINDER_DELIVERY_RETENTION_DAYS', 7)),
 )
 
+# Read-only external calendars shown inside the planner. Google Calendar and
+# TickTick publish iCal feeds; Korean public holidays come from the KASI
+# special-day API, which needs its own service key.
+KASI_SERVICE_KEY = (os.getenv('KASI_SERVICE_KEY') or '').strip() or None
+EXTERNAL_CALENDAR_TTL_SECONDS = max(
+    60,
+    int(os.getenv('EXTERNAL_CALENDAR_TTL_SECONDS', 900)),
+)
+HOLIDAY_CACHE_TTL_SECONDS = max(
+    3600,
+    int(os.getenv('HOLIDAY_CACHE_TTL_SECONDS', 86400)),
+)
+
 # Interactive API documentation (Swagger UI / ReDoc / OpenAPI JSON) is useful
 # in development but must not advertise every admin route elsewhere. Docs stay
 # off unless this is explicit development mode or API_DOCS_ENABLED is true.

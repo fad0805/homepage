@@ -24,6 +24,13 @@ from .events import (
     get_events,
 )
 
+from .external import (
+    delete_source,
+    get_external_events,
+    get_sources,
+    upsert_source,
+)
+
 from .search import (
     search_planner,
 )
@@ -50,5 +57,9 @@ __all__ = [
     "get_events",
     "search_planner",
     "get_event_preview",
+    "get_sources",
+    "upsert_source",
+    "delete_source",
+    "get_external_events",
     "maintain_tasks",
 ]
