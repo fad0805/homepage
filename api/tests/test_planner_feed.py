@@ -186,11 +186,29 @@ class EntryTests(unittest.TestCase):
             task_entry(self.make_task(status="trashed"), "example.com")
         )
         self.assertIsNone(
+            task_entry(self.make_task(status="inactive"), "example.com")
+        )
+        self.assertIsNone(
             task_entry(self.make_task(schedule_type="undated"), "example.com")
         )
         self.assertIsNone(
             task_entry(self.make_task(start_date=None), "example.com")
         )
+
+    def test_expired_tasks_are_skipped_even_when_still_active(self) -> None:
+        for schedule_type in ("single", "range"):
+            with self.subTest(schedule_type=schedule_type):
+                self.assertIsNone(
+                    task_entry(
+                        self.make_task(
+                            schedule_type=schedule_type,
+                            start_date=date(2026, 12, 10),
+                            end_date=date(2026, 12, 12),
+                        ),
+                        "example.com",
+                        today=date(2026, 12, 13),
+                    )
+                )
 
     def test_yearly_special_date_gets_rrule(self) -> None:
         routine = BookmarkRoutine(
@@ -296,6 +314,18 @@ class FeedTokenTests(FeedDatabaseTestCase, unittest.TestCase):
         self.db.add(
             PlannerTask(
                 user_id=1,
+                title="마감 지난 일",
+                schedule_type="single",
+                start_date=date(2020, 1, 1),
+                end_date=date(2020, 1, 2),
+                status="active",
+                created_at=STAMP,
+                updated_at=STAMP,
+            )
+        )
+        self.db.add(
+            PlannerTask(
+                user_id=1,
                 title="지난 일",
                 schedule_type="single",
                 start_date=date(2026, 12, 10),
@@ -322,6 +352,7 @@ class FeedTokenTests(FeedDatabaseTestCase, unittest.TestCase):
 
         text = build_feed(self.db, 1)
         self.assertIn("SUMMARY:발표", text)
+        self.assertNotIn("SUMMARY:마감 지난 일", text)
         self.assertNotIn("SUMMARY:지난 일", text)
         self.assertIn("SUMMARY:생일", text)
         self.assertIn("RRULE:FREQ=YEARLY", text)

@@ -112,13 +112,18 @@ def task_entry(
         return None
     if task.start_date is None:
         return None
+    current = today or datetime.now(KST).date()
+    # A task whose deadline has passed must not show up, even if the lazy
+    # lifecycle pass has not moved it to inactive yet.
+    if task.end_date is not None and task.end_date < current:
+        return None
     if task.schedule_type == "single":
         # A single task has a display start and a deadline window. Export it
         # as a one-day event on the start date so subscribing calendars show
         # it once, on the day the task was planned for. A task whose start
-        # date has already passed moves to today so it stays visible.
+        # date has already passed moves to today so it stays visible until
+        # its deadline.
         day = task.start_date or task.end_date
-        current = today or datetime.now(KST).date()
         if day < current:
             day = current
         start = day
