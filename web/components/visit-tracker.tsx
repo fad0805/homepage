@@ -17,6 +17,8 @@ export function VisitTracker() {
 
   useEffect(() => {
     if (!ready || isLoggedIn) return;
+    // Headless browsers used by crawlers and SEO tools expose this flag.
+    if (navigator.webdriver) return;
     if (!isTrackablePath(window.location.pathname)) return;
 
     try {

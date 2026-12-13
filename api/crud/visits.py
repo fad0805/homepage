@@ -9,6 +9,29 @@ from models.visits import SiteVisit
 
 SITE_TIMEZONE = ZoneInfo("Asia/Seoul")
 
+# Client-side analytics should count people, not crawlers. The tracker runs in
+# browsers, but JS-rendering crawlers and SEO tools execute it too. Cloudflare's
+# verified-bot header is the most reliable signal; the UA markers are a cheap
+# fallback for deployments without bot management.
+BOT_USER_AGENT_MARKERS = (
+    "bot",
+    "crawler",
+    "spider",
+    "slurp",
+    "headlesschrome",
+    "phantomjs",
+    "ahrefs",
+    "semrush",
+    "bingpreview",
+    "facebookexternalhit",
+    "embedly",
+    "pinterest",
+    "slackbot",
+    "discordbot",
+    "telegrambot",
+    "whatsapp",
+)
+
 
 def site_today() -> date:
     return datetime.now(timezone.utc).astimezone(SITE_TIMEZONE).date()
@@ -107,6 +130,21 @@ def extract_search_query(referrer: str | None) -> str | None:
 
     term = " ".join(values[0].split())
     return term[:255] if term else None
+
+
+def is_bot_request(
+    user_agent: str | None,
+    verified_bot_header: str | None,
+) -> bool:
+    """Return True when the request comes from a crawler or bot."""
+    if (verified_bot_header or "").strip().lower() == "true":
+        return True
+
+    value = (user_agent or "").lower()
+    if "cubot" in value:
+        # Cubot is a phone brand, not a bot.
+        return False
+    return any(marker in value for marker in BOT_USER_AGENT_MARKERS)
 
 
 def is_trackable_path(path: str | None) -> bool:

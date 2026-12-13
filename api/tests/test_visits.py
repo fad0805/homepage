@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from crud.visits import is_trackable_path, normalize_source
+from crud.visits import is_bot_request, is_trackable_path, normalize_source
 from db.base import Base
 from models.visits import SiteVisit
 from routers.visits import VisitPayload, post_visit
@@ -171,6 +171,82 @@ class VisitRouteTests(unittest.TestCase):
 
         self.assertEqual(response, {"counted": False})
         self.assertEqual(self.db.query(SiteVisit).count(), 0)
+
+    def test_bot_user_agent_is_not_recorded(self) -> None:
+        response = self._post(
+            payload=VisitPayload(
+                referrer="",
+                path="/characters/profile?character=3",
+            ),
+            headers={
+                "host": "api:8000",
+                "x-forwarded-host": "my.daydream.ink",
+                "user-agent": (
+                    "Mozilla/5.0 (compatible; Googlebot/2.1; "
+                    "+http://www.google.com/bot.html)"
+                ),
+            },
+        )
+
+        self.assertEqual(response, {"counted": False})
+        self.assertEqual(self.db.query(SiteVisit).count(), 0)
+
+    def test_verified_bot_header_is_not_recorded(self) -> None:
+        response = self._post(
+            payload=VisitPayload(referrer="", path="/"),
+            headers={
+                "host": "api:8000",
+                "x-forwarded-host": "my.daydream.ink",
+                "cf-verified-bot": "true",
+            },
+        )
+
+        self.assertEqual(response, {"counted": False})
+        self.assertEqual(self.db.query(SiteVisit).count(), 0)
+
+    def test_normal_browser_is_recorded(self) -> None:
+        response = self._post(
+            payload=VisitPayload(referrer="", path="/"),
+            headers={
+                "host": "api:8000",
+                "x-forwarded-host": "my.daydream.ink",
+                "user-agent": (
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/131.0.0.0 Safari/537.36"
+                ),
+            },
+        )
+
+        self.assertEqual(response, {"counted": True})
+        self.assertEqual(self.db.query(SiteVisit).count(), 1)
+
+
+class BotDetectionTests(unittest.TestCase):
+    def test_verified_bot_header(self) -> None:
+        self.assertTrue(is_bot_request(None, "true"))
+        self.assertTrue(is_bot_request(None, "TRUE"))
+
+    def test_bot_user_agents(self) -> None:
+        for user_agent in (
+            "Googlebot/2.1",
+            "Mozilla/5.0 (compatible; bingbot/2.0)",
+            "Mozilla/5.0 (compatible; AhrefsBot/7.0)",
+            "Mozilla/5.0 HeadlessChrome/131.0.0.0",
+            "GPTBot/1.0",
+        ):
+            with self.subTest(user_agent=user_agent):
+                self.assertTrue(is_bot_request(user_agent, None))
+
+    def test_regular_user_agents(self) -> None:
+        for user_agent in (
+            None,
+            "",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+            "Mozilla/5.0 (Linux; Android 13; CUBOT X30) AppleWebKit/537.36",
+        ):
+            with self.subTest(user_agent=user_agent):
+                self.assertFalse(is_bot_request(user_agent, None))
 
 
 class TrackablePathTests(unittest.TestCase):

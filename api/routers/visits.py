@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from crud.visits import (
     get_visit_stats,
+    is_bot_request,
     is_trackable_path,
     normalize_source,
     record_visit,
@@ -30,6 +31,12 @@ def post_visit(
     current_user=Depends(get_optional_user),
 ):
     if current_user is not None:
+        return {"counted": False}
+
+    if is_bot_request(
+        request.headers.get("user-agent"),
+        request.headers.get("cf-verified-bot"),
+    ):
         return {"counted": False}
 
     path = payload.path if payload else None
