@@ -30,15 +30,13 @@ from models.calendar_source import CalendarSource
 
 KST = ZoneInfo("Asia/Seoul")
 
-PROVIDERS = ("google", "ticktick", "holiday")
+PROVIDERS = ("google", "holiday")
 PROVIDER_LABELS = {
     "google": "구글 캘린더",
-    "ticktick": "TickTick",
     "holiday": "대한민국 공휴일",
 }
 PROVIDER_COLORS = {
     "google": "#4285f4",
-    "ticktick": "#4772fa",
     "holiday": "#c0392b",
 }
 

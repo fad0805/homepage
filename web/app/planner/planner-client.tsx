@@ -180,6 +180,10 @@ export default function PlannerClient({ username }: { username: string }) {
     updateExternalSource,
     enableExternalFeed,
     disableExternalFeed,
+    ticktick,
+    connectTicktick,
+    disconnectTicktick,
+    syncTicktick,
   } = usePlannerExternal({
     viewMonth,
     onError: setError,
@@ -190,6 +194,20 @@ export default function PlannerClient({ username }: { username: string }) {
     openTaskDetail,
     closeTaskDetail,
   } = usePlannerTaskDetail({ onError: setError });
+
+  useEffect(() => {
+    // The TickTick OAuth callback lands back here with a status flag.
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("ticktick")) return;
+    setExternalSettingsOpen(true);
+    params.delete("ticktick");
+    const query = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}`,
+    );
+  }, [setExternalSettingsOpen]);
   const {
     specialDates,
     editingSpecialId,
@@ -1513,6 +1531,7 @@ export default function PlannerClient({ username }: { username: string }) {
         <PlannerExternalSources
           sources={externalSources}
           feed={externalFeed}
+          ticktick={ticktick}
           savingKey={externalSavingKey}
           onClose={() => setExternalSettingsOpen(false)}
           onSave={replaceExternalSources}
@@ -1526,6 +1545,9 @@ export default function PlannerClient({ username }: { username: string }) {
           }}
           onEnableFeed={(rotate) => void enableExternalFeed(rotate)}
           onDisableFeed={() => void disableExternalFeed()}
+          onConnectTicktick={() => void connectTicktick()}
+          onDisconnectTicktick={() => void disconnectTicktick()}
+          onSyncTicktick={() => void syncTicktick()}
         />
       ) : null}
       {calendarModalOpen ? (

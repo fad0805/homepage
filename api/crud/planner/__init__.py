@@ -32,6 +32,16 @@ from .external import (
     update_source,
 )
 
+from .ticktick import (
+    collect_events as collect_ticktick_events,
+    create_oauth_state as create_ticktick_state,
+    disconnect as disconnect_ticktick,
+    get_state as get_ticktick_state,
+    read_oauth_state as read_ticktick_state,
+    store_tokens as store_ticktick_tokens,
+    sync_now as sync_ticktick_now,
+)
+
 from .feed import (
     build_feed,
     disable_feed,
@@ -76,5 +86,12 @@ __all__ = [
     "disable_feed",
     "resolve_feed_token",
     "build_feed",
+    "get_ticktick_state",
+    "create_ticktick_state",
+    "read_ticktick_state",
+    "store_ticktick_tokens",
+    "disconnect_ticktick",
+    "sync_ticktick_now",
+    "collect_ticktick_events",
     "maintain_tasks",
 ]

@@ -31,7 +31,7 @@ class CalendarSource(Base):
         nullable=False,
         index=True,
     )
-    # google | ticktick | holiday
+    # google | holiday
     provider = Column(String(16), nullable=False)
     name = Column(String(80), nullable=False)
     color = Column(String(7), nullable=True)

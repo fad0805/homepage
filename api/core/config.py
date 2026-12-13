@@ -98,6 +98,20 @@ HOLIDAY_CACHE_TTL_SECONDS = max(
     int(os.getenv('HOLIDAY_CACHE_TTL_SECONDS', 86400)),
 )
 
+# TickTick Open API. Register an app at https://developer.ticktick.com and
+# whitelist {SITE_URL}/api/planner/ticktick/callback as the redirect URI.
+TICKTICK_CLIENT_ID = (os.getenv('TICKTICK_CLIENT_ID') or '').strip() or None
+TICKTICK_CLIENT_SECRET = (
+    os.getenv('TICKTICK_CLIENT_SECRET') or ''
+).strip() or None
+TICKTICK_REDIRECT_URI = (
+    os.getenv('TICKTICK_REDIRECT_URI') or ''
+).strip() or None
+TICKTICK_SYNC_TTL_SECONDS = max(
+    60,
+    int(os.getenv('TICKTICK_SYNC_TTL_SECONDS', 600)),
+)
+
 # Interactive API documentation (Swagger UI / ReDoc / OpenAPI JSON) is useful
 # in development but must not advertise every admin route elsewhere. Docs stay
 # off unless this is explicit development mode or API_DOCS_ENABLED is true.

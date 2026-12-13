@@ -8,11 +8,13 @@ import type {
   ExternalCalendarProvider,
   PlannerExternalSource,
   PlannerFeedState,
+  PlannerTickTickState,
 } from "./planner-types";
 
 interface PlannerExternalSourcesProps {
   sources: PlannerExternalSource[];
   feed: PlannerFeedState | null;
+  ticktick: PlannerTickTickState | null;
   savingKey: string | null;
   onClose: () => void;
   onSave: (
@@ -22,20 +24,20 @@ interface PlannerExternalSourcesProps {
   onToggleHoliday: (enabled: boolean) => void;
   onEnableFeed: (rotate: boolean) => void;
   onDisableFeed: () => void;
+  onConnectTicktick: () => void;
+  onDisconnectTicktick: () => void;
+  onSyncTicktick: () => void;
 }
 
 const HELP_TEXT: Record<string, string> = {
   google:
     "구글 캘린더 → 설정 → 내 캘린더 → 캘린더 통합 → 'iCal 형식의 비공개 주소'를 캘린더마다 한 줄씩 붙여넣으세요.",
-  ticktick:
-    "TickTick → 설정 → 연동 및 가져오기 → Others → Subscribe to TickTick → URL을 켜고 리스트를 고른 뒤, 리스트마다 한 줄씩 붙여넣으세요.",
 };
 
-const FEED_PROVIDERS: ExternalCalendarProvider[] = ["google", "ticktick"];
+const FEED_PROVIDERS: ExternalCalendarProvider[] = ["google"];
 
 const PROVIDER_LABELS: Record<string, string> = {
   google: "구글 캘린더",
-  ticktick: "TickTick",
   holiday: "대한민국 공휴일",
 };
 
@@ -52,12 +54,16 @@ function urlsOf(
 export function PlannerExternalSources({
   sources,
   feed,
+  ticktick,
   savingKey,
   onClose,
   onSave,
   onToggleHoliday,
   onEnableFeed,
   onDisableFeed,
+  onConnectTicktick,
+  onDisconnectTicktick,
+  onSyncTicktick,
 }: PlannerExternalSourcesProps) {
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
   const [origin, setOrigin] = useState("");
@@ -76,7 +82,6 @@ export function PlannerExternalSources({
   useEffect(() => {
     setDrafts({
       google: urlsOf(sources, "google"),
-      ticktick: urlsOf(sources, "ticktick"),
     });
   }, [sources]);
 
@@ -321,6 +326,77 @@ export function PlannerExternalSources({
             </section>
           );
         })}
+
+        <section className="planner-external-card">
+          <div className="planner-external-head">
+            <span
+              className="planner-external-dot"
+              style={{ backgroundColor: "#4772fa" }}
+            />
+            <strong>TickTick</strong>
+            <span className="planner-external-count">
+              {ticktick?.connected ? "연결됨" : "미연결"}
+            </span>
+          </div>
+          <p className="planner-external-help">
+            TickTick Open API로 연결해 완료하지 않은 할 일만
+            가져옵니다. TickTick의 iCal 피드는 완료 여부를 알려주지
+            않아서 API를 사용합니다.
+          </p>
+          {!ticktick?.configured ? (
+            <p className="planner-external-status">
+              서버에 TICKTICK_CLIENT_ID와 TICKTICK_CLIENT_SECRET을
+              설정하면 연결할 수 있습니다.
+            </p>
+          ) : ticktick.connected ? (
+            <>
+              <p className="planner-external-status">
+                {ticktick.last_error ? (
+                  <span className="is-error">{ticktick.last_error}</span>
+                ) : ticktick.last_synced_at ? (
+                  `마지막 동기화 ${formatDateTime(
+                    ticktick.last_synced_at,
+                  )}`
+                ) : (
+                  "아직 동기화하지 않았습니다."
+                )}
+              </p>
+              <div className="planner-external-actions">
+                <span />
+                <span className="planner-external-actions-buttons">
+                  <button
+                    type="button"
+                    className="planner-text-button"
+                    disabled={savingKey === "ticktick"}
+                    onClick={onSyncTicktick}
+                  >
+                    {savingKey === "ticktick"
+                      ? "동기화 중…"
+                      : "지금 동기화"}
+                  </button>
+                  <button
+                    type="button"
+                    className="planner-text-button is-danger"
+                    disabled={savingKey === "ticktick"}
+                    onClick={onDisconnectTicktick}
+                  >
+                    연결 해제
+                  </button>
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="planner-external-actions">
+              <button
+                type="button"
+                className="planner-text-button is-accent"
+                onClick={onConnectTicktick}
+              >
+                TickTick 연결
+              </button>
+            </div>
+          )}
+        </section>
 
         {holiday ? (
           <section className="planner-external-card">

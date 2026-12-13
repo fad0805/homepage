@@ -16,6 +16,7 @@ from models import (
     profiles,
     reminders,
     settings,
+    ticktick,
     users,
     visits,
 )

@@ -174,6 +174,18 @@ class PlannerFeedState(BaseModel):
     last_used_at: datetime | None = None
 
 
+class PlannerTickTickState(BaseModel):
+    configured: bool
+    connected: bool
+    enabled: bool = False
+    last_synced_at: datetime | None = None
+    last_error: str | None = None
+
+
+class PlannerTickTickAuthUrl(BaseModel):
+    url: str
+
+
 class PlannerEventPreview(BaseModel):
     available: bool
     entity_type: str

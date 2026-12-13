@@ -1,18 +1,24 @@
+import os
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from core.external_calendar import MAX_WINDOW_DAYS
+from core import ticktick as ticktick_api
+from core.config import TICKTICK_REDIRECT_URI
 from crud.planner import (
     build_feed,
     complete_task,
+    create_ticktick_state,
     create_completed_record,
     create_task,
     deactivate_task,
     delete_color,
     delete_source,
     delete_task_permanently,
+    disconnect_ticktick,
     disable_feed,
     enable_feed,
     get_colors,
@@ -21,18 +27,23 @@ from crud.planner import (
     get_external_events,
     get_feed_state,
     get_sources,
+    get_ticktick_state,
     get_tasks,
     reorder_colors,
+    read_ticktick_state,
     replace_sources,
     resolve_feed_token,
     restore_task,
     save_color,
     search_planner,
+    store_ticktick_tokens,
+    sync_ticktick_now,
     trash_task,
     update_color,
     update_source,
     update_task,
 )
+from crud.users import get_user
 from db.session import get_db
 from routers.utils import require_auth
 from schemas.planner import (
@@ -52,6 +63,8 @@ from schemas.planner import (
     PlannerFeedEnable,
     PlannerFeedState,
     PlannerSearchResponse,
+    PlannerTickTickAuthUrl,
+    PlannerTickTickState,
     PlannerTaskCreate,
     PlannerTaskRead,
     PlannerTasksResponse,
@@ -409,3 +422,88 @@ def read_public_feed(
             "Referrer-Policy": "no-referrer",
         },
     )
+
+
+def _ticktick_redirect_uri(request: Request) -> str:
+    if TICKTICK_REDIRECT_URI:
+        return TICKTICK_REDIRECT_URI
+    site = (os.getenv("SITE_URL") or "").strip().rstrip("/")
+    if site:
+        return f"{site}/api/planner/ticktick/callback"
+    return str(request.url_for("ticktick_callback"))
+
+
+@router.get("/ticktick", response_model=PlannerTickTickState)
+def read_ticktick_state(
+    response: Response,
+    db: Session = Depends(get_db),
+    user=Depends(require_auth),
+):
+    _no_store(response)
+    return get_ticktick_state(db, user.id)
+
+
+@router.get("/ticktick/authorize", response_model=PlannerTickTickAuthUrl)
+def ticktick_authorize(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    user=Depends(require_auth),
+):
+    _no_store(response)
+    if not ticktick_api.is_configured():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="TickTick 연결이 설정되지 않았습니다.",
+        )
+    state = create_ticktick_state(user.username)
+    return {
+        "url": ticktick_api.build_authorize_url(
+            state,
+            _ticktick_redirect_uri(request),
+        )
+    }
+
+
+@router.get("/ticktick/callback", name="ticktick_callback")
+def ticktick_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    db: Session = Depends(get_db),
+):
+    """Finish the OAuth flow. The signed state identifies the account."""
+    username = read_ticktick_state(state or "")
+    if error or not code or not username:
+        return RedirectResponse("/planner?ticktick=error", status_code=302)
+    try:
+        user = get_user(db, username)
+        tokens = ticktick_api.exchange_code(
+            code,
+            _ticktick_redirect_uri(request),
+        )
+        store_ticktick_tokens(db, user.id, tokens)
+    except Exception:  # noqa: BLE001 - the browser lands back on the planner
+        return RedirectResponse("/planner?ticktick=error", status_code=302)
+    return RedirectResponse("/planner?ticktick=connected", status_code=302)
+
+
+@router.post("/ticktick/sync", response_model=PlannerTickTickState)
+def post_ticktick_sync(
+    response: Response,
+    db: Session = Depends(get_db),
+    user=Depends(require_auth),
+):
+    _no_store(response)
+    return sync_ticktick_now(db, user.id)
+
+
+@router.delete("/ticktick", response_model=PlannerTickTickState)
+def delete_ticktick(
+    response: Response,
+    db: Session = Depends(get_db),
+    user=Depends(require_auth),
+):
+    _no_store(response)
+    return disconnect_ticktick(db, user.id)

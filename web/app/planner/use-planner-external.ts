@@ -15,6 +15,7 @@ import type {
   PlannerExternalSource,
   PlannerExternalSourcesResponse,
   PlannerFeedState,
+  PlannerTickTickState,
 } from "./planner-types";
 
 interface UsePlannerExternalOptions {
@@ -36,6 +37,7 @@ export function usePlannerExternal({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [feed, setFeed] = useState<PlannerFeedState | null>(null);
+  const [ticktick, setTicktick] = useState<PlannerTickTickState | null>(null);
   const requestRef = useRef(0);
 
   const loadEvents = useCallback(
@@ -90,6 +92,76 @@ export function usePlannerExternal({
       setFeed(null);
     }
   }, []);
+
+  const loadTicktick = useCallback(async () => {
+    try {
+      const data = await apiFetch<PlannerTickTickState>(
+        "/api/planner/ticktick",
+        { cache: "no-store" },
+      );
+      setTicktick(data);
+    } catch {
+      setTicktick(null);
+    }
+  }, []);
+
+  const connectTicktick = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ url: string }>(
+        "/api/planner/ticktick/authorize",
+        { cache: "no-store" },
+      );
+      window.location.href = data.url;
+    } catch (reason) {
+      onError(
+        reason instanceof Error
+          ? reason.message
+          : "TickTick 연결을 시작하지 못했습니다.",
+      );
+    }
+  }, [onError]);
+
+  const disconnectTicktick = useCallback(async () => {
+    setSavingKey("ticktick");
+    try {
+      const data = await apiFetch<PlannerTickTickState>(
+        "/api/planner/ticktick",
+        { method: "DELETE" },
+      );
+      setTicktick(data);
+      await loadEvents(viewMonth);
+      onError(null);
+    } catch (reason) {
+      onError(
+        reason instanceof Error
+          ? reason.message
+          : "TickTick 연결을 해제하지 못했습니다.",
+      );
+    } finally {
+      setSavingKey(null);
+    }
+  }, [loadEvents, onError, viewMonth]);
+
+  const syncTicktick = useCallback(async () => {
+    setSavingKey("ticktick");
+    try {
+      const data = await apiFetch<PlannerTickTickState>(
+        "/api/planner/ticktick/sync",
+        { method: "POST" },
+      );
+      setTicktick(data);
+      await loadEvents(viewMonth);
+      onError(null);
+    } catch (reason) {
+      onError(
+        reason instanceof Error
+          ? reason.message
+          : "TickTick을 동기화하지 못했습니다.",
+      );
+    } finally {
+      setSavingKey(null);
+    }
+  }, [loadEvents, onError, viewMonth]);
 
   const enableFeed = useCallback(
     async (rotate: boolean) => {
@@ -207,6 +279,10 @@ export function usePlannerExternal({
     void loadFeed();
   }, [loadFeed]);
 
+  useEffect(() => {
+    void loadTicktick();
+  }, [loadTicktick]);
+
   return {
     externalEvents: events,
     externalSources: sources,
@@ -219,5 +295,9 @@ export function usePlannerExternal({
     updateExternalSource: updateSource,
     enableExternalFeed: enableFeed,
     disableExternalFeed: disableFeed,
+    ticktick,
+    connectTicktick,
+    disconnectTicktick,
+    syncTicktick,
   };
 }

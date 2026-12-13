@@ -15,7 +15,9 @@ from core.external_calendar import (
 from models.calendar_source import CalendarSource
 from schemas.planner import PlannerExternalSourceUpdate
 
-FEED_PROVIDERS = ("google", "ticktick")
+from . import ticktick as ticktick_crud
+
+FEED_PROVIDERS = ("google",)
 
 
 def _serialize_source(source: CalendarSource) -> dict:
@@ -210,4 +212,7 @@ def get_external_events(
     start: date,
     end: date,
 ) -> dict:
-    return {"events": collect_events(db, user_id, start, end)}
+    events = collect_events(db, user_id, start, end)
+    events.extend(ticktick_crud.collect_events(db, user_id, start, end))
+    events.sort(key=lambda item: (item["start"], item["title"]))
+    return {"events": events}

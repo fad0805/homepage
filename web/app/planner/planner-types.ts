@@ -111,6 +111,14 @@ export interface PlannerExternalEventsResponse {
   events: PlannerExternalEvent[];
 }
 
+export interface PlannerTickTickState {
+  configured: boolean;
+  connected: boolean;
+  enabled: boolean;
+  last_synced_at: string | null;
+  last_error: string | null;
+}
+
 export interface PlannerFeedState {
   enabled: boolean;
   token: string | null;
