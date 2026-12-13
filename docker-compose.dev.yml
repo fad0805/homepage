@@ -13,6 +13,8 @@ services:
         required: false
       - path: .env.development
         required: true
+      - path: .env.local
+        required: false
     environment:
       - ENVIRONMENT=development
       - DEV_ADMIN_SEED=true
