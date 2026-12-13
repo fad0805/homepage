@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from crud.visits import normalize_source
+from crud.visits import is_trackable_path, normalize_source
 from db.base import Base
 from models.visits import SiteVisit
 from routers.visits import VisitPayload, post_visit
@@ -141,6 +141,60 @@ class VisitRouteTests(unittest.TestCase):
 
         self.assertEqual(response, {"counted": True})
         self.assertEqual(self._visit().source, "internal")
+
+    def test_signin_pages_are_not_recorded(self) -> None:
+        response = self._post(
+            payload=VisitPayload(
+                referrer="https://my.daydream.ink/admin",
+                path="/signin?next=/admin",
+            ),
+            headers={
+                "host": "api:8000",
+                "x-forwarded-host": "my.daydream.ink",
+            },
+        )
+
+        self.assertEqual(response, {"counted": False})
+        self.assertEqual(self.db.query(SiteVisit).count(), 0)
+
+    def test_author_signin_pages_are_not_recorded(self) -> None:
+        response = self._post(
+            payload=VisitPayload(
+                referrer="https://my.daydream.ink/@writer/memo",
+                path="/@writer/signin",
+            ),
+            headers={
+                "host": "api:8000",
+                "x-forwarded-host": "my.daydream.ink",
+            },
+        )
+
+        self.assertEqual(response, {"counted": False})
+        self.assertEqual(self.db.query(SiteVisit).count(), 0)
+
+
+class TrackablePathTests(unittest.TestCase):
+    def test_signin_paths_are_untracked(self) -> None:
+        for path in (
+            "/signin",
+            "/signin/",
+            "/signin?next=/admin",
+            "/@writer/signin",
+            "/@writer/signin?next=/memo",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(is_trackable_path(path))
+
+    def test_public_paths_are_tracked(self) -> None:
+        for path in (
+            None,
+            "/",
+            "/characters",
+            "/characters/profile?character=3",
+            "/illustrations/13",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(is_trackable_path(path))
 
 
 class NormalizeSourceTests(unittest.TestCase):

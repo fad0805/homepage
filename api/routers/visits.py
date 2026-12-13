@@ -4,7 +4,12 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from crud.visits import get_visit_stats, normalize_source, record_visit
+from crud.visits import (
+    get_visit_stats,
+    is_trackable_path,
+    normalize_source,
+    record_visit,
+)
 from db.session import get_db
 from .utils import get_client_ip, get_optional_user, require_admin
 
@@ -25,6 +30,10 @@ def post_visit(
     current_user=Depends(get_optional_user),
 ):
     if current_user is not None:
+        return {"counted": False}
+
+    path = payload.path if payload else None
+    if not is_trackable_path(path):
         return {"counted": False}
 
     if payload is not None:
@@ -48,7 +57,7 @@ def post_visit(
         ip_hash=ip_hash,
         source=source,
         referrer=referrer,
-        path=payload.path if payload else None,
+        path=path,
     )
     return {"counted": True}
 

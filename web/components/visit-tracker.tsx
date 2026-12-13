@@ -6,11 +6,18 @@ import { useAuth } from "@/components/auth-provider";
 
 const SESSION_KEY = "missing-island-visit-tracked";
 
+function isTrackablePath(pathname: string) {
+  // Sign-in pages are reached after sign-out or an expired session, so they
+  // would otherwise record the owner's own navigation as an anonymous visit.
+  return !pathname.endsWith("/signin");
+}
+
 export function VisitTracker() {
   const { ready, isLoggedIn } = useAuth();
 
   useEffect(() => {
     if (!ready || isLoggedIn) return;
+    if (!isTrackablePath(window.location.pathname)) return;
 
     try {
       if (window.sessionStorage.getItem(SESSION_KEY)) return;

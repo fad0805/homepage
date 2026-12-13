@@ -109,6 +109,15 @@ def extract_search_query(referrer: str | None) -> str | None:
     return term[:255] if term else None
 
 
+def is_trackable_path(path: str | None) -> bool:
+    """Return False for auth pages that must not count as site visits."""
+    if not path:
+        return True
+
+    pathname = path.split("?", 1)[0].split("#", 1)[0].rstrip("/") or "/"
+    return not pathname.endswith("/signin")
+
+
 def record_visit(
     db: Session,
     *,
