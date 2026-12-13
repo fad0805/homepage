@@ -499,7 +499,10 @@ def expand_ics(
     )
     events: list[dict] = []
     for component in components:
-        if str(component.get("STATUS") or "").upper() == "CANCELLED":
+        # TickTick (and others) may leave finished items in the feed; only
+        # what still matters on the calendar should reach the planner.
+        status = str(component.get("STATUS") or "").strip().upper()
+        if status in ("CANCELLED", "COMPLETED"):
             continue
         normalized = _normalize_component(component, source)
         if normalized is None:

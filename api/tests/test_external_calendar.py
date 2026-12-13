@@ -139,6 +139,37 @@ class ExpandIcsTests(ExternalCalendarDatabaseTestCase, unittest.TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["title"], "주간 회의")
 
+    def test_completed_and_cancelled_events_are_skipped(self) -> None:
+        source = self.make_source()
+        feed = """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:done@example.com
+DTSTART;VALUE=DATE:20261215
+SUMMARY:끝난 할 일
+STATUS:COMPLETED
+END:VEVENT
+BEGIN:VEVENT
+UID:cancelled@example.com
+DTSTART;VALUE=DATE:20261215
+SUMMARY:취소한 일
+STATUS:CANCELLED
+END:VEVENT
+BEGIN:VEVENT
+UID:open@example.com
+DTSTART;VALUE=DATE:20261215
+SUMMARY:남은 일
+END:VEVENT
+END:VCALENDAR
+"""
+        events = expand_ics(
+            feed,
+            date(2026, 12, 1),
+            date(2026, 12, 31),
+            source,
+        )
+        self.assertEqual([item["title"] for item in events], ["남은 일"])
+
     def test_malformed_feed_raises(self) -> None:
         source = self.make_source()
         with self.assertRaises(Exception):
