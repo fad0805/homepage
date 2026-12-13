@@ -107,9 +107,10 @@ def task_entry(task, host: str) -> dict | None:
     if task.start_date is None:
         return None
     if task.schedule_type == "single":
-        # A single task is a deadline window, not a period. Export it as a
-        # one-day event on its due date so subscribing calendars show it once.
-        day = task.end_date or task.start_date
+        # A single task has a display start and a deadline window. Export it
+        # as a one-day event on the start date so subscribing calendars show
+        # it once, on the day the task was planned for.
+        day = task.start_date or task.end_date
         start = day
         end = day
     else:
