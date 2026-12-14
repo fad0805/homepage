@@ -1022,6 +1022,16 @@ export default function AdminChapterEdit() {
                 <input
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      !event.ctrlKey &&
+                      !event.metaKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                    }
+                  }}
                   placeholder="챕터 제목"
                   required
                 />
