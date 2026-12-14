@@ -371,6 +371,12 @@ a.admin-dashboard-stat:visited {
   gap: 0.4rem;
 }
 
+.admin-dashboard-sources__scope {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
 .admin-dashboard-sources__filter {
   padding: 0.08rem 0.38rem;
   border: 1px solid var(--admin-border);

@@ -170,7 +170,9 @@ export default function AdminHome() {
   const [selectedTrafficDate, setSelectedTrafficDate] = useState<
     string | null
   >(null);
-  const [externalOnly, setExternalOnly] = useState(false);
+  const [sourceScope, setSourceScope] = useState<
+    "external" | "internal" | "all"
+  >("external");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -355,14 +357,17 @@ export default function AdminHome() {
     : "최근 7일";
   const trafficSources = useMemo(() => {
     const sources = selectedTrafficDay?.sources ?? data?.visits.sources ?? [];
-    const filtered = externalOnly
-      ? sources.filter(
-          (source) =>
-            source.source !== "direct" && source.source !== "internal",
-        )
-      : sources;
+    const filtered =
+      sourceScope === "external"
+        ? sources.filter(
+            (source) =>
+              source.source !== "direct" && source.source !== "internal",
+          )
+        : sourceScope === "internal"
+          ? sources.filter((source) => source.source === "internal")
+          : sources;
     return filtered.slice(0, 5);
-  }, [data, externalOnly, selectedTrafficDay]);
+  }, [data, selectedTrafficDay, sourceScope]);
   const trafficSearches =
     selectedTrafficDay?.searches ?? data?.visits.searches ?? [];
 
@@ -604,19 +609,44 @@ export default function AdminHome() {
                     <h3>유입 경로</h3>
                     <div className="admin-dashboard-sources__actions">
                       <span>{trafficLabel}</span>
-                      <button
-                        type="button"
-                        className={`admin-dashboard-sources__filter${
-                          externalOnly ? " is-active" : ""
-                        }`}
-                        aria-pressed={externalOnly}
-                        onClick={() =>
-                          setExternalOnly((current) => !current)
-                        }
-                        title="직접 유입과 내부 이동을 제외하고 외부 유입만 표시합니다."
+                      <div
+                        className="admin-dashboard-sources__scope"
+                        role="group"
+                        aria-label="유입 경로 범위"
                       >
-                        외부만
-                      </button>
+                        {(
+                          [
+                            {
+                              value: "external",
+                              label: "외부",
+                              title: "직접 유입과 내부 이동을 제외한 외부 유입만 표시합니다.",
+                            },
+                            {
+                              value: "internal",
+                              label: "내부",
+                              title: "사이트 내부 이동으로 발생한 유입만 표시합니다.",
+                            },
+                            {
+                              value: "all",
+                              label: "전체",
+                              title: "외부 유입, 내부 이동, 직접 유입을 모두 표시합니다.",
+                            },
+                          ] as const
+                        ).map((scope) => (
+                          <button
+                            key={scope.value}
+                            type="button"
+                            className={`admin-dashboard-sources__filter${
+                              sourceScope === scope.value ? " is-active" : ""
+                            }`}
+                            aria-pressed={sourceScope === scope.value}
+                            title={scope.title}
+                            onClick={() => setSourceScope(scope.value)}
+                          >
+                            {scope.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                   {trafficSources.length ? (
@@ -637,9 +667,11 @@ export default function AdminHome() {
                     </ul>
                   ) : (
                     <p className="admin-dashboard-empty">
-                      {externalOnly
+                      {sourceScope === "external"
                         ? "외부 유입 기록이 없습니다."
-                        : "아직 유입 기록이 없습니다."}
+                        : sourceScope === "internal"
+                          ? "내부 이동 기록이 없습니다."
+                          : "아직 유입 기록이 없습니다."}
                     </p>
                   )}
                 </div>
