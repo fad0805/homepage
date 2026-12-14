@@ -563,7 +563,7 @@ export default function BookmarkClient({ username }: { username: string }) {
         : routine.occurrences
             .filter((occurrence) => occurrence.done === allDone)
             .some((occurrence) =>
-              isPastPeriod(occurrence.date, "day"),
+              isPastPeriod(occurrence.date, routine.period_type),
             );
       const content = (
         <div className="bookmark-item-main">
