@@ -63,7 +63,7 @@ export const VIEW_LABELS: Record<BookmarkView, string> = {
 };
 export const TAB_LABELS: Record<BookmarkTab, string> = {
   today: "오늘",
-  journal: "모아보기",
+  journal: "회고",
   stats: "통계",
 };
 export const PERIOD_FREQUENCY: Record<

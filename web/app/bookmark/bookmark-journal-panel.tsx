@@ -721,7 +721,7 @@ export function BookmarkJournalPanel() {
       <header className="bookmark-panel-header bookmark-journal-header">
         <div>
           <p className="bookmark-panel-eyebrow">JOURNAL</p>
-          <h2>회고 모아보기</h2>
+          <h2>회고</h2>
         </div>
         <button
           type="button"
