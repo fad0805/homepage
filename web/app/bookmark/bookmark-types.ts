@@ -13,7 +13,7 @@ export type HistoryRoutine = Pick<
   BookmarkRoutine,
   "id" | "title" | "frequency"
 >;
-export type StatsRange = "week" | "month" | "quarter" | "year" | "3years";
+export type StatsRange = "month" | "quarter" | "year" | "3years";
 
 export const PERIOD_TYPES: BookmarkPeriodType[] = [
   "day",
@@ -30,14 +30,12 @@ export const PERIOD_LABELS: Record<BookmarkPeriodType, string> = {
   day: "일",
 };
 export const STATS_RANGES: StatsRange[] = [
-  "week",
   "month",
   "quarter",
   "year",
   "3years",
 ];
 export const STATS_RANGE_LABELS: Record<StatsRange, string> = {
-  week: "이번 주",
   month: "이번 달",
   quarter: "이번 분기",
   year: "이번 해",

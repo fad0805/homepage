@@ -186,10 +186,6 @@ export function statRangeBounds(range: StatsRange) {
   const today = todayDateInputValue();
   const date = parseDateKey(today);
   const year = date.getUTCFullYear();
-  if (range === "week") {
-    const start = startOfPeriod(today, "week");
-    return { start, end: shiftPeriod(start, "day", 6) };
-  }
   if (range === "month") {
     const start = startOfPeriod(today, "month");
     return {
