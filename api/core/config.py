@@ -112,6 +112,19 @@ TICKTICK_SYNC_TTL_SECONDS = max(
     int(os.getenv('TICKTICK_SYNC_TTL_SECONDS', 600)),
 )
 
+# Security event logs are appended as daily JSON Lines files so no database
+# schema changes are needed. Old daily files are removed automatically and
+# high-severity events are sent to admin Web Push subscriptions.
+SECURITY_LOG_DIR = Path(os.getenv('SECURITY_LOG_DIR', 'security-logs'))
+SECURITY_LOG_RETENTION_DAYS = max(
+    1,
+    int(os.getenv('SECURITY_LOG_RETENTION_DAYS', 30)),
+)
+SECURITY_ALERT_COOLDOWN_SECONDS = max(
+    0,
+    int(os.getenv('SECURITY_ALERT_COOLDOWN_SECONDS', 60)),
+)
+
 # Interactive API documentation (Swagger UI / ReDoc / OpenAPI JSON) is useful
 # in development but must not advertise every admin route elsewhere. Docs stay
 # off unless this is explicit development mode or API_DOCS_ENABLED is true.

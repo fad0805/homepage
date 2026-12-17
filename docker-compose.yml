@@ -27,6 +27,7 @@ services:
     volumes:
       - ./api/alembic/versions:/app/alembic/versions
       - uploads:/app/uploads
+      - security_logs:/app/security-logs
     depends_on:
       - db
     env_file: .env.production
@@ -55,3 +56,4 @@ networks:
 
 volumes:
   uploads:
+  security_logs:

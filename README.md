@@ -21,6 +21,9 @@
 - **내보내기**: 전체 또는 범위별 ZIP 아카이브. 콘텐츠와 이미지, 책갈피 기록을
   데이터베이스 구조와 무관한 JSON으로 보존
 - **검색·방문 통계·Mastodon 연동**: 공개 검색, 관리자 방문 통계, 알림 게시 설정
+- **보안 이벤트 로그**: 로그인 실패·잠금, 인증 실패, 민감 경로 탐색, 의심스러운
+  입력 패턴을 일별 JSON Lines 파일로 기록하고 고위험 이벤트를 관리자에게
+  브라우저 알림으로 전송
 
 ## 기술 스택
 
@@ -145,6 +148,22 @@ printf '%s\n' "$PASSWORD" | bin/create-author --username alice --password-stdin
 - `bin/run-api-python <script.py>`로 API 컨테이너 안에서 임의의 Python
   스크립트를 실행할 수 있습니다.
 
+보안 이벤트 로그는 관리자 페이지 없이 서버에서 확인합니다.
+
+```bash
+# 오늘(UTC) 로그의 마지막 200건
+bin/security-log --days 1
+
+# 특정 날짜의 로그인 실패만 조회
+bin/security-log --date 2026-12-17 --event login_failed
+
+# 고위험 이벤트만 원본 JSON Lines로 조회
+bin/security-log --severity high --json
+
+# 실시간 확인 (API 컨테이너 안의 파일을 직접 tail)
+docker compose exec api tail -f /app/security-logs/security-$(date -u +%F).jsonl
+```
+
 ## 테스트
 
 날짜 계산, 기간별 집계, 기록 보존 로직은 `api/tests/`에서 자동 테스트합니다.
@@ -178,6 +197,7 @@ python3 -m unittest discover -s tests -v
 - 플래너 정오 기준 마감일과 범위 일정 검증
 - 플래너 색상·일정 CRUD와 상태 전이
 - 플래너 이력 조회·검색·완료 기록
+- 보안 이벤트 패턴 탐지, JSON Lines 기록, 30일 보존 정리, 알림 쿨다운
 
 ## 환경 변수
 
@@ -206,6 +226,9 @@ python3 -m unittest discover -s tests -v
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | 알림 사용 시 | 브라우저 Web Push 키 쌍 (한 번 생성 후 고정) |
 | `VAPID_SUBJECT` | 선택 | VAPID 연락처 (`mailto:...`, 기본 `mailto:admin@example.com`) |
 | `REMINDER_DELIVERY_RETENTION_DAYS` | 선택 | 알림 중복 방지 기록 보관 일수(기본 7) |
+| `SECURITY_LOG_DIR` | 선택 | 보안 이벤트 로그 디렉터리 (기본 `security-logs`, 컨테이너에서는 `/app/security-logs`) |
+| `SECURITY_LOG_RETENTION_DAYS` | 선택 | 일별 보안 로그 파일 보관 일수 (기본 30) |
+| `SECURITY_ALERT_COOLDOWN_SECONDS` | 선택 | 같은 이벤트·IP에 대한 알림 최소 간격(초, 기본 60) |
 
 S3 설정을 비우면 업로드는 로컬 `/uploads`에 저장됩니다. 자세한 S3 버킷
 권한은 `.env.production.sample`의 주석을 참고하세요.
@@ -228,6 +251,27 @@ docker compose exec api python -m core.push_keys
 `VAPID_PRIVATE_KEY`에 넣고 API를 재시작하세요. 키를 바꾸면 기존 브라우저
 구독이 모두 무효가 됩니다. iPhone은 홈 화면에 추가한 PWA에서만 알림을
 받을 수 있습니다.
+
+### 보안 이벤트 로그
+
+`api/core/security_log.py`가 API 요청에서 다음 보안 이벤트를 탐지해
+`SECURITY_LOG_DIR` 아래에 `security-YYYY-MM-DD.jsonl`(UTC 날짜) 파일로
+한 줄씩 기록합니다. 데이터베이스 테이블은 만들지 않습니다.
+
+- 로그인 실패(`login_failed`)와 반복 실패로 인한 잠금(`login_locked`)
+- 429 요청 제한, 401/403 인증·권한 실패, 413 과도한 요청
+- 없는 API 경로 요청(404)과 비정상 HTTP 메서드
+- `.env`, `.git`, `wp-admin`, `actuator` 등 민감 경로 탐색
+- SQL 삽입·XSS·경로 탐색·명령 삽입 의심 입력 패턴(경로 및 쿼리)
+
+요청 본문과 비밀번호는 기록하지 않으며, 쿼리 문자열의 `token`, `password`,
+`secret` 등 민감한 키 값은 `[REDACTED]`로 가립니다. `high` 이상 이벤트는
+관리자 역할 계정의 활성 Web Push 구독으로 실시간 경고를 보냅니다(같은
+이벤트·IP는 기본 60초에 한 번). 오래된 일별 파일은 30일 뒤 자동 삭제됩니다.
+
+운영 환경에서는 `docker-compose.yml`의 `security_logs` 볼륨이 컨테이너의
+`/app/security-logs`에 마운트됩니다. 서버에서 조회하려면 `bin/security-log`
+명령을 사용하세요.
 
 ## 마이그레이션
 

@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from core.config import ENVIRONMENT, AUTH_COOKIE_MAX_AGE
 from core.rate_limit import FailureRateLimiter
+from core.security_log import log_security_event
 from core.security import (
     create_access_token,
     decode_access_token,
@@ -174,23 +175,62 @@ async def signin(
     Endpoint to handle user login.
     """
     ip_address = get_client_ip(request)
-    _signin_limiter.check(ip_address)
+    device_info = (request.headers.get("user-agent") or "")[:255] or None
+
+    try:
+        _signin_limiter.check(ip_address)
+    except HTTPException:
+        log_security_event(
+            "login_locked",
+            severity="high",
+            ip=ip_address,
+            method=request.method,
+            path=request.url.path,
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+            user=username,
+            user_agent=device_info,
+            detail="too_many_attempts",
+        )
+        request.state.security_status_logged = True
+        raise
 
     try:
         user = get_user(db, username)
     except ValueError:
         verify_password(password, _DUMMY_PASSWORD_HASH)
         _signin_limiter.record_failure(ip_address)
+        log_security_event(
+            "login_failed",
+            severity="warning",
+            ip=ip_address,
+            method=request.method,
+            path=request.url.path,
+            status=status.HTTP_401_UNAUTHORIZED,
+            user=username,
+            user_agent=device_info,
+            detail="unknown_user",
+        )
+        request.state.security_status_logged = True
         raise _invalid_credentials()
 
     hashed_password = user.hashed_password
     verified = verify_password(password, hashed_password)
 
-    device_info = (request.headers.get("user-agent") or "")[:255] or None
-
     if not verified:
         record_signin_history(db, user.id, ip_address, device_info, success=False)
         _signin_limiter.record_failure(ip_address)
+        log_security_event(
+            "login_failed",
+            severity="warning",
+            ip=ip_address,
+            method=request.method,
+            path=request.url.path,
+            status=status.HTTP_401_UNAUTHORIZED,
+            user=user.username,
+            user_agent=device_info,
+            detail="invalid_password",
+        )
+        request.state.security_status_logged = True
         raise _invalid_credentials()
 
     # A sign-in starts a new per-device session instead of replacing the

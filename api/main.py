@@ -14,6 +14,11 @@ from core.calendar_reminders import calendar_reminder_loop
 from core.chapter_draft_cleanup import chapter_draft_cleanup_loop
 from core.config import API_DOCS_ENABLED, ENVIRONMENT
 from core.image_cleanup import image_cleanup_loop
+from core.security_log import (
+    security_alert_loop,
+    security_log_cleanup_loop,
+    security_log_middleware,
+)
 from core.manuscript_trash_cleanup import manuscript_trash_cleanup_loop
 from core.mastodon import mastodon_publish_loop
 from core.reminders import reminder_loop
@@ -71,6 +76,8 @@ async def lifespan(app:FastAPI):
     image_cleanup_task = asyncio.create_task(image_cleanup_loop())
     reminder_task = asyncio.create_task(reminder_loop())
     calendar_reminder_task = asyncio.create_task(calendar_reminder_loop())
+    security_alert_task = asyncio.create_task(security_alert_loop())
+    security_cleanup_task = asyncio.create_task(security_log_cleanup_loop())
     try:
         yield
     finally:
@@ -82,6 +89,8 @@ async def lifespan(app:FastAPI):
         image_cleanup_task.cancel()
         reminder_task.cancel()
         calendar_reminder_task.cancel()
+        security_alert_task.cancel()
+        security_cleanup_task.cancel()
         with suppress(asyncio.CancelledError):
             await mastodon_task
         with suppress(asyncio.CancelledError):
@@ -98,6 +107,10 @@ async def lifespan(app:FastAPI):
             await reminder_task
         with suppress(asyncio.CancelledError):
             await calendar_reminder_task
+        with suppress(asyncio.CancelledError):
+            await security_alert_task
+        with suppress(asyncio.CancelledError):
+            await security_cleanup_task
 
 app = FastAPI(
     lifespan=lifespan,
@@ -132,6 +145,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.middleware("http")(security_log_middleware)
 
 
 @app.middleware("http")

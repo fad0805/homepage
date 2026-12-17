@@ -140,3 +140,6 @@ db/*
 
 # Uploaded banners
 api/uploads/
+
+# Security event logs (development bind mount)
+api/security-logs/
